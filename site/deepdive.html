@@ -55,6 +55,10 @@
     .pri.high { background: #fdecec; color: #8a1f1f; } .pri.medium { background: var(--warn-bg); color: var(--warn); } .pri.low { background: #eef4ee; color: #2f5d34; }
     .note { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; margin: 10px 0; }
     .none { color: var(--ink-3); }
+    .scout-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+    .scout-list li { margin-bottom: 6px; }
+    .scout-list .sub { color: var(--ink-3); font-size: 12px; }
+    .scout-list .yours { font-size: 12px; color: var(--sea); font-weight: 600; }
     .defs { margin-top: 22px; font-size: 11.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
     .defs b { color: var(--ink); }
     .jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
@@ -97,6 +101,7 @@
 
     <div id="summary"></div>
     <div id="actions"></div>
+    <div id="scout"></div>
     <div class="jump" id="jump"></div>
     <div id="houses"></div>
 
@@ -177,6 +182,44 @@
         ol.appendChild(li);
       });
       box.appendChild(ol);
+    }
+
+    // Review scout: what guests at nearby comparable homes reward and knock (refreshed daily).
+    function themeList(items, cls) {
+      var ul = el('ul', 'scout-list');
+      (items || []).forEach(function (t) {
+        var li = el('li');
+        li.appendChild(el('b', cls, t.theme));
+        li.appendChild(document.createTextNode(' · ' + t.count + ' review' + (t.count === 1 ? '' : 's')));
+        if (t.homes && t.homes.length) li.appendChild(el('div', 'sub', t.homes.join(', ')));
+        if (t.yours) li.appendChild(el('div', 'yours', 'Your homes: ' + t.yours));
+        ul.appendChild(li);
+      });
+      return ul;
+    }
+    function renderScout(d, updated) {
+      var box = $('scout');
+      box.appendChild(el('h2', null, d.title || 'Review scout'));
+      box.appendChild(el('p', 'meta', (d.summary || '') + (updated ? ' Last read ' + fdate(updated) + '.' : '')));
+      var grid = el('div', 'points');
+      var a = el('div', 'point'); a.appendChild(el('b', 'up', 'What guests reward')); a.appendChild(themeList(d.rewarded, 'up'));
+      var b = el('div', 'point'); b.appendChild(el('b', 'down', 'What guests knock')); b.appendChild(themeList(d.knocked, 'down'));
+      grid.appendChild(a); grid.appendChild(b); box.appendChild(grid);
+      if ((d.moves || []).length) {
+        box.appendChild(el('h3', null, 'Ways to stay a step ahead'));
+        var ol = el('ol', 'actions');
+        d.moves.forEach(function (m) { ol.appendChild(el('li', null, m)); });
+        box.appendChild(ol);
+      }
+      if ((d.recent || []).length) {
+        box.appendChild(el('h3', null, 'New reviews since the last read'));
+        var t = el('table'); var hr = el('tr');
+        ['Home', 'Stayed', 'Praised', 'Knocked'].forEach(function (c) { hr.appendChild(el('th', null, c)); });
+        t.appendChild(hr);
+        d.recent.forEach(function (r) { var tr = el('tr'); cell(tr, r.home); cell(tr, r.stayed); cell(tr, (r.praise || []).join(', ')); cell(tr, (r.knocks || []).join(', ')); t.appendChild(tr); });
+        var w = el('div', 'table-wrap'); w.appendChild(t); box.appendChild(w);
+      }
+      if (d.watching) box.appendChild(el('p', 'meta', 'Watching: ' + d.watching));
     }
 
     function renderHouse(h, anchor) {
@@ -276,6 +319,7 @@
       $('updated').textContent = latest ? 'Data as of ' + fdate(latest) : '';
       secs.filter(function (s) { return s.section === 'summary'; }).forEach(function (s) { renderSummary(s.data); });
       secs.filter(function (s) { return s.section === 'actions'; }).forEach(function (s) { renderActions(s.data); });
+      secs.filter(function (s) { return s.section === 'scout'; }).forEach(function (s) { renderScout(s.data, s.updated); });
       var houses = secs.filter(function (s) { return s.section === 'house'; })
         .sort(function (a, b) { return String(a.data.name).localeCompare(String(b.data.name)); });
       houses.forEach(function (s, i) {
