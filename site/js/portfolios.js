@@ -1,6 +1,7 @@
 // Owner portfolios: every home one owner group rents through Twiddy, shown together on /homes/SLUG
 // so a guest at one house can find (and book) the others.
 // Nothing here is secret: it is the same public information as each home's Twiddy listing.
+// Photos (img/homes/PROPERTY_ID.webp) were taken independently for the owners, who allow their use here.
 // Owners' names never appear on guest pages; a portfolio has a guest-facing collection name instead.
 //
 // Rewards: homes with `reward` set show a returning-guest discount. Until the owners set the real

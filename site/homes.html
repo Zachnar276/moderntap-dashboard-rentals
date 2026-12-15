@@ -54,7 +54,11 @@
     }
     .filters button[aria-pressed="true"] { background: var(--ocean); border-color: var(--ocean); color: #fff; }
 
-    .home { padding: 16px 18px; }
+    .home { padding: 0 0 16px; overflow: hidden; }
+    .home > *:not(.photo) { margin-left: 18px; margin-right: 18px; }
+    .home .photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: #e9e2d4; margin-bottom: 14px; }
+    .home .btn { width: auto; }
+    .home .no-photo { height: 6px; margin-bottom: 16px; background: var(--line); }
     .home .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .home h3 { font-size: 18px; margin: 0 0 2px; line-height: 1.25; }
     .home .meta { font-size: 14px; color: var(--ink-2); margin: 0 0 12px; }
@@ -186,6 +190,17 @@
 
     function card(h) {
       var c = el('section', 'card home');
+      if (h.id) {
+        var img = el('img', 'photo');
+        img.src = '/img/homes/' + h.id + '.webp';
+        img.alt = 'Photo of ' + h.name;
+        img.loading = 'lazy';
+        img.width = 800; img.height = 533;
+        img.onerror = function () { img.remove(); };
+        c.appendChild(img);
+      } else {
+        c.appendChild(el('div', 'photo no-photo'));
+      }
       var top = el('div', 'top');
       var t = el('div');
       t.appendChild(el('h3', null, h.name));
