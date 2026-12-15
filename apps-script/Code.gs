@@ -19,6 +19,8 @@ const TABS = {
   Bookings: ['booking_id', 'property_id', 'booked_date', 'stay_start', 'source'],
   // Private owner deep dives. Real income and pricing numbers: never copy these into the repo or the site.
   DeepDive: ['row_id', 'property_ids', 'section', 'json', 'updated'],
+  // Plaque setup checklist (admin only): NFC link written, tested on iPhone and Android, installed date.
+  PlaqueChecks: ['chip_id', 'written', 'iphone', 'android', 'installed', 'note', 'updated', 'updated_by'],
 };
 
 const LINK_TYPES = ['rebook', 'wifi', 'guide', 'howto', 'review', 'local', 'other'];
@@ -734,6 +736,7 @@ function adminAction_(user, body) {
       case 'deleteChip':   return deleteChip_(String(body.chip_id || ''));
       case 'saveUser':     return saveUser_(user, body.record || {});
       case 'deleteUser':   return deleteUser_(user, String(body.email || ''));
+      case 'saveCheck':    return saveCheck_(user, body.record || {});
       default:             return { ok: false, error: 'Unknown action' };
     }
   } finally {
@@ -767,6 +770,11 @@ function adminData_() {
     }),
     linkTypes: LINK_TYPES,
     roles: ROLES,
+    checks: SpreadsheetApp.getActiveSpreadsheet().getSheetByName('PlaqueChecks') ? readTable_('PlaqueChecks').map(function (k) {
+      return { chip_id: String(k.chip_id).toLowerCase(), written: isTrue_(k.written), iphone: isTrue_(k.iphone), android: isTrue_(k.android),
+               installed: k.installed instanceof Date ? Utilities.formatDate(k.installed, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : String(k.installed || ''),
+               note: String(k.note || '') };
+    }) : [],
   };
 }
 
@@ -889,6 +897,19 @@ function saveUser_(me, r) {
     user_id: existing ? existing.user_id : 'u-' + Utilities.getUuid().slice(0, 8),
     name: cleanText_(r.name, 80), email: email, role: role,
     property_ids: ALL_HOUSE_ROLES.indexOf(role) >= 0 ? '' : ids.join(', '),
+  });
+}
+
+/** Plaque setup checklist: one row per plaque. Only these columns change; the plaque itself is untouched. */
+function saveCheck_(me, r) {
+  const id = String(r.chip_id || '').trim().toLowerCase();
+  const chip = readTable_('Chips').filter(function (c) { return String(c.chip_id).toLowerCase() === id; })[0];
+  if (!chip) return fail_('That plaque doesn’t exist.');
+  const installed = String(r.installed || '').trim();
+  if (installed && !/^\d{4}-\d{2}-\d{2}$/.test(installed)) return fail_('Pick an install date.');
+  return upsertRow_('PlaqueChecks', function (k) { return String(k.chip_id).toLowerCase() === id; }, {
+    chip_id: id, written: r.written === true, iphone: r.iphone === true, android: r.android === true,
+    installed: installed, note: cleanText_(r.note, 120), updated: new Date(), updated_by: cleanText_(me.email, 120),
   });
 }
 

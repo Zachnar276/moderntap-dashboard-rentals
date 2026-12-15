@@ -1,0 +1,104 @@
+/* ModernTap app shell: brand navy sidebar + calm content area, used by every signed-in page (js/shell.js). */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&display=swap');
+
+:root {
+  --mt-navy: #0a283e;
+  --mt-navy-2: #384a57;
+  --mt-teal: #05bebe;
+  --mt-teal-ink: #037c7c;        /* teal dark enough for text on white */
+  --mt-page: #f3f6f7;
+  --mt-line: #e1e7ea;
+  --mt-head: 'Poppins', system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.mt-app { margin: 0; background: var(--mt-page); }
+body.mt-app { --page: var(--mt-page); --text-primary: var(--mt-navy); --text-secondary: var(--mt-navy-2); --series-rebook: #2a78d6; }
+@media (prefers-color-scheme: dark) { body.mt-app { --page: #0b1a21; --text-primary: #eef3f2; --text-secondary: #b9c7c9; background: #0b1a21; } }
+
+.mt-shell { display: grid; grid-template-columns: 244px minmax(0, 1fr); min-height: 100vh; }
+.mt-content { min-width: 0; display: flex; flex-direction: column; }
+.mt-content > main, .mt-content > .page, .mt-content > .status, .mt-content > .toolbar { width: 100%; }
+
+/* Sidebar */
+.mt-side {
+  background: var(--mt-navy); color: #cfdde3; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 18px; padding: 20px 14px; box-sizing: border-box;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.mt-brand { display: flex; align-items: center; gap: 9px; color: #fff; font: 600 18px/1 var(--mt-head); text-decoration: none; padding: 0 6px; }
+.mt-brand svg { width: 22px; height: 22px; color: var(--mt-teal); }
+.mt-brand small { display: block; font: 500 11px/1.2 system-ui, sans-serif; color: #8fb0bd; letter-spacing: .04em; margin-top: 3px; }
+.mt-nav { display: flex; flex-direction: column; gap: 2px; }
+.mt-nav .sec { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #7d9aa6; padding: 12px 8px 4px; }
+.mt-nav a { display: flex; align-items: center; gap: 10px; color: #dbe7ec; text-decoration: none; padding: 8px 10px; border-radius: 8px; }
+.mt-nav a svg { width: 18px; height: 18px; flex: none; opacity: .85; }
+.mt-nav a:hover { background: rgba(255,255,255,.07); color: #fff; }
+.mt-nav a[aria-current="page"] { background: rgba(5,190,190,.16); color: #fff; box-shadow: inset 3px 0 0 var(--mt-teal); }
+.mt-nav a.mt-house { padding: 6px 10px 6px 38px; font-size: 13px; color: #b9ccd4; }
+.mt-nav a.mt-house[aria-current="page"] { color: #fff; }
+.mt-nav .loading { color: #7d9aa6; font-size: 12px; padding: 4px 38px; }
+.mt-user { margin-top: auto; border-top: 1px solid rgba(255,255,255,.1); padding: 14px 8px 0; font-size: 13px; }
+.mt-user b { display: block; color: #fff; font-weight: 600; }
+.mt-user .role { display: inline-block; margin-top: 3px; font-size: 11px; text-transform: capitalize; background: rgba(5,190,190,.18); color: #8ee6e6; padding: 1px 8px; border-radius: 999px; }
+.mt-user button { font: inherit; background: none; border: 0; color: #9fc3d0; padding: 0; margin-top: 10px; cursor: pointer; display: block; }
+.mt-user button:hover { color: #fff; text-decoration: underline; }
+.mt-promo { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; font-size: 12.5px; color: #b9ccd4; }
+.mt-promo b { color: #fff; font: 600 13px/1.3 var(--mt-head); display: block; margin-bottom: 4px; }
+.mt-promo a { color: #8ee6e6; text-decoration: none; font-weight: 600; }
+.mt-promo a:hover { text-decoration: underline; }
+
+/* Admin "View as" inside the sidebar (auth.js renders it here when the slot exists) */
+#mt-side-admin:empty { display: none; }
+.mt-adminbar.side { display: flex; flex-direction: column; align-items: stretch; gap: 6px; background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px; font: 600 12px/1.3 system-ui, sans-serif; color: #cfdde3; text-align: left; }
+.mt-adminbar.side.previewing { background: #4a2f86; color: #fff; }
+.mt-adminbar.side label { display: flex; flex-direction: column; gap: 6px; }
+.mt-adminbar.side select { width: 100%; max-width: none; border-radius: 8px; padding: 6px 8px; font: 500 13px system-ui, sans-serif; color: var(--mt-navy); background: #fff; border: 0; }
+.mt-adminbar.side button { align-self: flex-start; }
+.mt-adminbar.side a { display: none; }
+
+/* Page header: calm title band instead of the beach scene */
+.mt-app .beach-head { background: none !important; color: var(--mt-navy); min-height: 0 !important; padding: 28px 24px 4px !important; }
+.mt-app .beach-head > :not(.inner) { display: none !important; }
+.mt-app .beach-head .bh-bar { display: none !important; }
+.mt-app .beach-head .inner { max-width: 1040px; margin: 0 auto; }
+.mt-app .beach-head h1 { font: 600 28px/1.2 var(--mt-head); color: var(--mt-navy); margin: 4px 0 14px; text-shadow: none; letter-spacing: -.01em; }
+.mt-app .beach-head .back { color: var(--mt-teal-ink); font-weight: 600; text-decoration: none; font-size: 14px; text-shadow: none; }
+@media (prefers-color-scheme: dark) { .mt-app .beach-head h1 { color: #eef3f2; } .mt-app .beach-head .back { color: #5fd4d4; } }
+.mt-app main { padding-left: 24px; padding-right: 24px; }
+.mt-app h2, .mt-app h3 { font-family: var(--mt-head); font-weight: 600; letter-spacing: -.005em; }
+.mt-app .card { border-radius: 14px; box-shadow: 0 1px 2px rgba(10,40,62,.05); border-color: var(--mt-line); }
+@media (prefers-color-scheme: dark) { .mt-app .card { border-color: rgba(255,255,255,.08); } }
+.mt-app .hero { border-top-color: var(--mt-teal); }
+.mt-app .filters button[aria-pressed="true"] { background: var(--mt-navy); border-color: var(--mt-navy); }
+.mt-app .toolbar a { color: var(--mt-teal-ink); }
+
+/* Footer strip on every signed-in page */
+.mt-foot { margin-top: auto; padding: 18px 24px 26px; font-size: 12.5px; color: #6b7f88; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
+.mt-foot b { color: var(--mt-navy); font-family: var(--mt-head); font-weight: 600; }
+.mt-foot a { color: var(--mt-teal-ink); text-decoration: none; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .mt-foot b { color: #eef3f2; } .mt-foot a { color: #5fd4d4; } }
+
+/* Phones and small tablets: sidebar becomes a top bar with a menu */
+.mt-menu-btn { display: none; }
+@media (max-width: 900px) {
+  .mt-shell { grid-template-columns: 1fr; }
+  .mt-side { position: sticky; top: 0; height: auto; z-index: 20; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 14px; gap: 10px; }
+  .mt-brand small { display: none; }
+  .mt-menu-btn { display: inline-flex; margin-left: auto; align-items: center; gap: 6px; font: 600 14px system-ui, sans-serif; color: #fff; background: rgba(255,255,255,.1); border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  .mt-side .mt-drawer { display: none; width: 100%; flex-direction: column; gap: 14px; padding: 6px 0 10px; max-height: calc(100vh - 60px); overflow-y: auto; }
+  .mt-side.open .mt-drawer { display: flex; }
+  .mt-user { margin-top: 0; }
+  .mt-app .beach-head { padding: 18px 16px 2px !important; }
+  .mt-app main { padding-left: 14px; padding-right: 14px; }
+}
+@media (min-width: 901px) { .mt-side .mt-drawer { display: contents; } }
+
+@media print {
+  .mt-side, .mt-foot { display: none !important; }
+  .mt-shell { display: block; }
+  body.mt-app { background: #fff; }
+}
+
+/* The sidebar already links houses, reports and admin, so the old in-page shortcuts are hidden */
+.mt-app #report-link, .mt-app #deepdive-link, .mt-app .controls .switch, .mt-app #admin-link { display: none !important; }
+.mt-app main { max-width: 1040px; margin-left: auto; margin-right: auto; box-sizing: border-box; }

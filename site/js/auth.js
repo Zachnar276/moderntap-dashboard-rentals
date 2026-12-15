@@ -88,13 +88,15 @@
     '@media print{.mt-adminbar{display:none!important}}';
   function showViewAs(user) {
     ['viewas-banner', 'mt-adminbar'].forEach(function (id) { var old = document.getElementById(id); if (old) old.remove(); });
+    if (window.MTShell) MTShell.setUser(user);
     if (!user || !(user.role === 'admin' || user.viewingAsBy)) return;
+    var slot = document.getElementById('mt-side-admin');   // the sidebar, when the page has one
     if (!document.getElementById('mt-adminbar-css')) {
       var st = document.createElement('style'); st.id = 'mt-adminbar-css'; st.textContent = BAR_CSS; document.head.appendChild(st);
     }
     var bar = document.createElement('div');
     bar.id = 'mt-adminbar';
-    bar.className = 'mt-adminbar' + (user.viewingAsBy ? ' previewing' : '');
+    bar.className = 'mt-adminbar' + (slot ? ' side' : '') + (user.viewingAsBy ? ' previewing' : '');
     bar.setAttribute('role', 'region');
     bar.setAttribute('aria-label', 'Admin view switcher');
     var label = document.createElement('label');
@@ -120,7 +122,7 @@
     admin.href = '/admin.html'; admin.textContent = 'Admin settings';
     bar.appendChild(admin);
     sel.addEventListener('change', function () { setViewAs(sel.value); location.reload(); });
-    document.body.insertBefore(bar, document.body.firstChild);
+    if (slot) slot.appendChild(bar); else document.body.insertBefore(bar, document.body.firstChild);
 
     // Fill the list of people (cached in this tab; asked as the real admin, never as the preview).
     function fill(users) {

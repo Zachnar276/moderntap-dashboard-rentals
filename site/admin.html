@@ -26,6 +26,14 @@
     .btn.primary { background: var(--text-primary); color: var(--surface); border-color: var(--text-primary); }
     .btn.danger { color: var(--down); }
     .btn.small { font-size: 13px; padding: 4px 10px; }
+    td.checks { min-width: 210px; }
+    .check { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0; color: var(--text-secondary); }
+    .check input[type=checkbox] { width: 16px; height: 16px; accent-color: #05bebe; }
+    .check.date input { font: inherit; font-size: 12.5px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-primary); }
+    .check-note { font: inherit; font-size: 12.5px; width: 100%; margin-top: 4px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-primary); box-sizing: border-box; }
+    .check-state { display: block; font-size: 12px; color: #037c7c; min-height: 1em; }
+    .setup-sum { font-size: 13px; font-weight: 600; color: #7a5a12; background: #fff6e0; border-radius: 8px; padding: 6px 10px; display: inline-block; }
+    .setup-sum.done { color: #0a6b3d; background: #e6f6ec; }
     a.btn { text-decoration: none; display: inline-block; }
     .btn:disabled { opacity: 0.5; cursor: default; }
     .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -61,6 +69,7 @@
       body { background: #fff; }
     }
   </style>
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <header class="beach-head" data-beach-scene>
@@ -113,6 +122,7 @@
   <script src="/js/beach.js"></script>
   <script src="/js/config.js"></script>
   <script src="/js/auth.js"></script>
+  <script src="/js/shell.js"></script>
   <script src="/js/types.js"></script>
   <script>
   (function () {
@@ -326,10 +336,13 @@
 
       var chips = data.chips.filter(function (c) { return c.property_id === p.property_id; });
       if (!chips.length) { sec.appendChild(el('p', { class: 'muted' }, 'No plaques yet.')); return sec; }
+      var ready = chips.filter(function (c) { var k = checkFor(c.chip_id); return k.written && k.iphone && k.android && k.installed; }).length;
+      sec.appendChild(el('p', { class: 'setup-sum' + (ready === chips.length ? ' done' : '') },
+        'Setup: ' + ready + ' of ' + chips.length + ' plaque' + (chips.length === 1 ? '' : 's') + ' written, tested on iPhone and Android, and installed.'));
       var wrap = el('div', { class: 'scroll' });
       var t = el('table', { class: 'rows' });
       var hr = el('tr');
-      ['Spot', 'Opens', 'Link to write on the chip', ''].forEach(function (h, i) { hr.appendChild(el('th', i === 3 ? { class: 'actions' } : null, h)); });
+      ['Spot', 'Opens', 'Link to write on the chip', 'Setup checklist', ''].forEach(function (h, i) { hr.appendChild(el('th', i === 4 ? { class: 'actions' } : null, h)); });
       t.appendChild(hr);
       chips.forEach(function (c) {
         var tr = el('tr');
@@ -346,6 +359,7 @@
         }
         tr.appendChild(opens);
         tr.appendChild(el('td', { class: 'url' }, plaqueUrl(c.chip_id)));
+        tr.appendChild(checkCell(c));
         var act = el('td', { class: 'actions' });
         act.appendChild(el('button', { class: 'btn small', type: 'button', onclick: function (e) {
           var btn = e.currentTarget;
@@ -361,12 +375,59 @@
         tr.appendChild(act);
         t.appendChild(tr);
         if (editing && editing.kind === 'chip' && editing.record === c) {
-          var er = el('tr'); var ed = el('td', { colspan: '4' }); ed.appendChild(chipEditor(p, c)); er.appendChild(ed); t.appendChild(er);
+          var er = el('tr'); var ed = el('td', { colspan: '5' }); ed.appendChild(chipEditor(p, c)); er.appendChild(ed); t.appendChild(er);
         }
       });
       wrap.appendChild(t);
       sec.appendChild(wrap);
       return sec;
+    }
+
+    /* ── Plaque setup checklist ── */
+    function checkFor(chipId) {
+      var id = String(chipId).toLowerCase();
+      var k = (data.checks || []).filter(function (x) { return x.chip_id === id; })[0];
+      if (!k) { k = { chip_id: id, written: false, iphone: false, android: false, installed: '', note: '' }; (data.checks = data.checks || []).push(k); }
+      return k;
+    }
+    function refreshSetupSum() {
+      var box = document.querySelector('.setup-sum');
+      if (!box) return;
+      var chips = data.chips.filter(function (c) { return c.property_id === selected; });
+      var ready = chips.filter(function (c) { var k = checkFor(c.chip_id); return k.written && k.iphone && k.android && k.installed; }).length;
+      box.textContent = 'Setup: ' + ready + ' of ' + chips.length + ' plaque' + (chips.length === 1 ? '' : 's') + ' written, tested on iPhone and Android, and installed.';
+      box.classList.toggle('done', ready === chips.length);
+    }
+    function checkCell(c) {
+      var k = checkFor(c.chip_id);
+      var td = el('td', { class: 'checks' });
+      var state = el('span', { class: 'check-state', 'aria-live': 'polite' });
+      function save() {
+        state.textContent = 'Saving…';
+        MTAuth.api('saveCheck', { record: { chip_id: c.chip_id, written: k.written, iphone: k.iphone, android: k.android, installed: k.installed, note: k.note } })
+          .then(function (d) { state.textContent = d.ok ? 'Saved' : (d.error || 'Couldn’t save'); if (d.ok) { refreshSetupSum(); setTimeout(function () { state.textContent = ''; }, 1500); } })
+          .catch(function () { state.textContent = 'Couldn’t save'; });
+      }
+      [['written', 'Link written'], ['iphone', 'iPhone tested'], ['android', 'Android tested']].forEach(function (f) {
+        var lab = el('label', { class: 'check' });
+        var box = el('input', { type: 'checkbox' });
+        box.checked = !!k[f[0]];
+        box.addEventListener('change', function () { k[f[0]] = box.checked; save(); });
+        lab.appendChild(box); lab.appendChild(document.createTextNode(' ' + f[1]));
+        td.appendChild(lab);
+      });
+      var dl = el('label', { class: 'check date' }, 'Installed ');
+      var date = el('input', { type: 'date' });
+      date.value = k.installed || '';
+      date.addEventListener('change', function () { k.installed = date.value; save(); });
+      dl.appendChild(date);
+      td.appendChild(dl);
+      var note = el('input', { type: 'text', class: 'check-note', placeholder: 'Where it is (e.g. inside kitchen cabinet)', maxlength: '120' });
+      note.value = k.note || '';
+      note.addEventListener('change', function () { k.note = note.value; save(); });
+      td.appendChild(note);
+      td.appendChild(state);
+      return td;
     }
 
     function typeOptions() {
