@@ -192,8 +192,7 @@
     function load() {
       document.querySelectorAll('[data-days]').forEach(function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days)); });
       $('back').href = '/dashboard.html?days=' + days;
-      MTAuth.api('overview', { days: days })
-        .then(function (d) { if (!d.ok) throw new Error(d.error || 'Could not load'); render(d); })
+      MTAuth.apiCached('overview', { days: days }, function (d) { if (!d.ok) throw new Error(d.error || 'Could not load'); render(d); })
         .catch(function (e) { $('status').textContent = 'Couldn’t load the report: ' + e.message; });
     }
     document.querySelectorAll('[data-days]').forEach(function (b) {

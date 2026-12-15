@@ -37,7 +37,7 @@
     var selects = document.querySelectorAll('select[data-house-switcher]');
     if (!selects.length) return;
     if (houses) { selects.forEach(function (s) { fill(s, houses); }); return; }
-    MTAuth.api('houses').then(function (d) {
+    MTAuth.apiCached('houses', {}, function (d) {
       if (d.ok) selects.forEach(function (s) { fill(s, d.houses); });
     });
   }

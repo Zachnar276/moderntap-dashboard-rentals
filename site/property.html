@@ -536,8 +536,7 @@
       });
       document.body.classList.add('loading');   // keep the previous render, dimmed
       $('back').href = '/dashboard.html?days=' + days;
-      MTAuth.api('stats', { property: propertyId, days: days })
-        .then(function (data) {
+      MTAuth.apiCached('stats', { property: propertyId, days: days }, function (data) {
           if (data.error === 'no_access') throw new Error('your account doesn’t have access to this house');
           if (!data.ok) throw new Error(data.error || 'Could not load stats');
           render(data);

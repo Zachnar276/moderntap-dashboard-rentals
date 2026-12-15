@@ -18,7 +18,7 @@
     try { if (email) sessionStorage.setItem(VIEW_KEY, email); else sessionStorage.removeItem(VIEW_KEY); } catch (e) { /* ignore */ }
   }
   function signOut() {
-    try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(VIEW_KEY); } catch (e) { /* ignore */ }
+    try { sessionStorage.clear(); } catch (e) { /* ignore */ }
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     location.href = '/';
   }
@@ -58,25 +58,88 @@
     return true;
   }
 
-  /** Shows "Viewing as NAME (role) · read-only · Exit" when an admin is previewing someone else. */
+  /**
+   * Same as api(), but shows the last answer for this page straight away (kept in this tab only) and then
+   * the fresh one. onData(data, fromCache) can run twice. Never use it for private deep dive data.
+   */
+  function apiCached(action, params, onData) {
+    var key = 'mtc:' + action + ':' + JSON.stringify(params || {}) + ':' + getViewAs();
+    var hadCache = false;
+    try {
+      var hit = sessionStorage.getItem(key);
+      if (hit) { hadCache = true; onData(JSON.parse(hit), true); }
+    } catch (e) { /* no cache: fine */ }
+    return api(action, params).then(function (data) {
+      if (data && data.ok) { try { sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* storage full */ } }
+      onData(data, false);
+      return data;
+    }, function (err) { if (!hadCache) throw err; });
+  }
+
+  /**
+   * Admin bar on every signed-in page: "View as" any user (read-only preview), checked again on the server.
+   * Shown to admins, and while an admin is previewing someone else.
+   */
+  var BAR_CSS = '.mt-adminbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 12px;align-items:center;background:#12313f;color:#fff;padding:7px 14px;font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}' +
+    '.mt-adminbar.previewing{background:#4a2f86}' +
+    '.mt-adminbar select{font:inherit;font-weight:600;border-radius:999px;border:0;padding:4px 10px;max-width:70vw}' +
+    '.mt-adminbar button{font:inherit;background:#fff;color:#4a2f86;border:0;border-radius:999px;padding:4px 12px;cursor:pointer}' +
+    '.mt-adminbar a{color:#cfe8f3}' +
+    '@media print{.mt-adminbar{display:none!important}}';
   function showViewAs(user) {
-    var old = document.getElementById('viewas-banner');
-    if (old) old.remove();
-    if (!user || !user.viewingAsBy) return;
+    ['viewas-banner', 'mt-adminbar'].forEach(function (id) { var old = document.getElementById(id); if (old) old.remove(); });
+    if (!user || !(user.role === 'admin' || user.viewingAsBy)) return;
+    if (!document.getElementById('mt-adminbar-css')) {
+      var st = document.createElement('style'); st.id = 'mt-adminbar-css'; st.textContent = BAR_CSS; document.head.appendChild(st);
+    }
     var bar = document.createElement('div');
-    bar.id = 'viewas-banner';
-    bar.className = 'viewas-banner';
-    bar.setAttribute('role', 'status');
-    var t = document.createElement('span');
-    t.textContent = 'Viewing as ' + (user.name || user.email) + ' (' + user.role + ') · read-only preview';
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = 'Exit preview';
-    b.addEventListener('click', function () { setViewAs(''); location.href = '/admin.html'; });
-    bar.appendChild(t); bar.appendChild(b);
+    bar.id = 'mt-adminbar';
+    bar.className = 'mt-adminbar' + (user.viewingAsBy ? ' previewing' : '');
+    bar.setAttribute('role', 'region');
+    bar.setAttribute('aria-label', 'Admin view switcher');
+    var label = document.createElement('label');
+    label.textContent = user.viewingAsBy ? 'Previewing (read-only) as ' : 'Admin · view as ';
+    var sel = document.createElement('select');
+    var me = document.createElement('option');
+    me.value = ''; me.textContent = 'Me (admin)';
+    sel.appendChild(me);
+    if (user.viewingAsBy) {
+      var cur = document.createElement('option');
+      cur.value = user.email; cur.textContent = (user.name || user.email) + ' · ' + user.role; cur.selected = true;
+      sel.appendChild(cur);
+    }
+    label.appendChild(sel);
+    bar.appendChild(label);
+    if (user.viewingAsBy) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Exit preview';
+      b.addEventListener('click', function () { setViewAs(''); location.reload(); });
+      bar.appendChild(b);
+    }
+    var admin = document.createElement('a');
+    admin.href = '/admin.html'; admin.textContent = 'Admin settings';
+    bar.appendChild(admin);
+    sel.addEventListener('change', function () { setViewAs(sel.value); location.reload(); });
     document.body.insertBefore(bar, document.body.firstChild);
+
+    // Fill the list of people (cached in this tab; asked as the real admin, never as the preview).
+    function fill(users) {
+      (users || []).forEach(function (u) {
+        if (u.email === user.email && user.viewingAsBy) return;
+        var o = document.createElement('option');
+        o.value = u.email; o.textContent = (u.name || u.email) + ' · ' + u.role;
+        sel.appendChild(o);
+      });
+    }
+    var LKEY = 'mt_viewas_list';
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(LKEY) || 'null'); } catch (e) {}
+    if (cached) { fill(cached); return; }
+    api('viewAsList', { noViewAs: true }).then(function (d) {
+      if (d && d.ok) { try { sessionStorage.setItem(LKEY, JSON.stringify(d.users)); } catch (e) {} fill(d.users); }
+    }).catch(function () { /* the bar still works for "Me" */ });
   }
 
   window.MTAuth = { getToken: getToken, setToken: setToken, signOut: signOut, api: api, requireSignIn: requireSignIn,
-                    getViewAs: getViewAs, setViewAs: setViewAs, showViewAs: showViewAs };
+                    getViewAs: getViewAs, setViewAs: setViewAs, showViewAs: showViewAs, apiCached: apiCached };
 })();

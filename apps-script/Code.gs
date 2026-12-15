@@ -145,6 +145,7 @@ function doGet(e) {
  *   any request can include viewAs: 'email' (admins only; read-only preview)
  *   { action: 'houses' }                       list of houses this user can see (for the house switcher)
  *   { action: 'stats', property: 'ocd-001', days: 30 }
+ *   { action: 'viewAsList' }                  admin only: people to preview as (paused roles left out)
  *   { action: 'deepdive' }                    private owner deep dive (owners of those houses + DEEPDIVE_ADMINS only)
  *   admin only: adminData, saveProperty, saveChip, deleteChip, saveLink, deleteLink, saveUser, deleteUser
  */
@@ -169,26 +170,33 @@ function doPost(e) {
       case 'me':
         return json_({ ok: true, user: publicUser_(user) });
       case 'overview':
-        return json_(getOverview_(user, days));
+        return json_(cached_('ov:' + user.email + ':' + days, RESULT_CACHE_SECONDS, function () { return getOverview_(user, days); }));
       case 'houses':
         return json_({ ok: true, user: publicUser_(user), houses: readTable_('Properties')
           .filter(function (p) { return user.propertyIds.indexOf(String(p.property_id)) >= 0; })
           .map(function (p) { return { id: String(p.property_id), name: p.name }; })
           .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }) });
+      case 'viewAsList':
+        if (readOnly || user.role !== 'admin') return json_({ ok: false, error: 'admin_only' });
+        return json_({ ok: true, users: readTable_('Users')
+          .map(function (u) { return { email: String(u.email || '').trim().toLowerCase(), name: u.name || '', role: String(u.role || '').trim().toLowerCase() }; })
+          .filter(function (u) { return u.email && u.email !== user.email && ROLES.indexOf(u.role) >= 0 && PAUSED_ROLES.indexOf(u.role) < 0; }) });
       case 'deepdive':
         return json_(getDeepDive_(user));
       case 'stats':
         if (user.propertyIds.indexOf(String(body.property)) < 0) {
           return json_({ ok: false, error: 'no_access' });
         }
-        const stats = getStats_(String(body.property), days);
+        const stats = cached_('st:' + String(body.property) + ':' + days, RESULT_CACHE_SECONDS, function () { return getStats_(String(body.property), days); });
         stats.user = publicUser_(user);
         return json_(stats);
       case 'saveNote':
         if (readOnly) return json_({ ok: false, error: 'read_only' });
+        bumpCacheVersion_();
         return json_(saveNote_(user, body.record || {}));
       case 'deleteNote':
         if (readOnly || user.role !== 'admin') return json_({ ok: false, error: 'admin_only' });
+        bumpCacheVersion_();
         return json_(deleteRows_('Notes', function (n) { return String(n.note_id) === String(body.note_id); }));
       default:
         if (readOnly) return json_({ ok: false, error: 'read_only' });
@@ -244,6 +252,9 @@ const GOOGLE_CLIENT_ID = '738140668443-le3dhuc3ujmg9r51rmd6j2djlsgfei50.apps.goo
 // admin: everything. twiddy: every house (read-only) + Twiddy panel. manager: assigned houses. owner: their houses.
 const ROLES = ['admin', 'twiddy', 'manager', 'owner'];
 const ALL_HOUSE_ROLES = ['admin', 'twiddy'];
+// Twiddy logins are switched off for now: Zach runs the dashboard and updates Twiddy himself.
+// To turn them back on, remove 'twiddy' from this list and redeploy.
+const PAUSED_ROLES = ['twiddy'];
 
 /**
  * Checks a Google ID token with Google, then looks the email up in the Users tab.
@@ -290,7 +301,7 @@ function lookupUser_(email, fallbackName) {
     return String(u.email).trim().toLowerCase() === email;
   })[0];
   const role = row ? String(row.role).trim().toLowerCase() : '';
-  if (!row || ROLES.indexOf(role) < 0) {
+  if (!row || ROLES.indexOf(role) < 0 || PAUSED_ROLES.indexOf(role) >= 0) {
     return { ok: false, error: 'not_authorized', email: email };
   }
 
@@ -333,17 +344,18 @@ function getHouse_(chipId, propertyId, device, visitor) {
 
   if (chipId) {
     const id = String(chipId).trim().toLowerCase();
-    chip = readTable_('Chips').filter(function (c) {
-      return String(c.chip_id).trim().toLowerCase() === id && isTrue_(c.active);
-    })[0];
+    chip = cached_('chip:' + id, 600, function () {
+      const c = readTable_('Chips').filter(function (c) {
+        return String(c.chip_id).trim().toLowerCase() === id && isTrue_(c.active);
+      })[0];
+      return c ? { chip_id: String(c.chip_id), property_id: String(c.property_id), link_type: String(c.link_type) } : null;
+    });
     if (!chip) return { ok: false, error: 'Chip not found' };
     pid = String(chip.property_id);
   }
 
-  const property = readTable_('Properties').filter(function (p) {
-    return String(p.property_id) === pid && isTrue_(p.active);
-  })[0];
-  if (!property) return { ok: false, error: 'Property not found' };
+  const page = cached_('house:' + pid, 600, function () { return housePage_(pid); });
+  if (!page) return { ok: false, error: 'Property not found' };
 
   // A tap is logged only when the page was opened from a plaque, and repeats are skipped.
   let logged = null;
@@ -355,6 +367,22 @@ function getHouse_(chipId, propertyId, device, visitor) {
       : 'repeat';
   }
 
+  return {
+    ok: true,
+    tapLogged: logged,
+    property: page.property,
+    focus: chip ? chip.link_type : null,
+    chip: chip ? chip.chip_id : null,
+    links: page.links,
+  };
+}
+
+/** The parts of a guest page that only change when an admin edits them (cached for 10 minutes). */
+function housePage_(pid) {
+  const property = readTable_('Properties').filter(function (p) {
+    return String(p.property_id) === pid && isTrue_(p.active);
+  })[0];
+  if (!property) return null;
   const links = readTable_('Links')
     .filter(function (l) { return String(l.property_id) === pid; })
     .sort(function (a, b) { return (Number(a.sort) || 99) - (Number(b.sort) || 99); })
@@ -369,14 +397,7 @@ function getHouse_(chipId, propertyId, device, visitor) {
       };
     });
 
-  return {
-    ok: true,
-    tapLogged: logged,
-    property: { id: pid, name: property.name, tagline: property.tagline || '' },
-    focus: chip ? chip.link_type : null,
-    chip: chip ? chip.chip_id : null,
-    links: links,
-  };
+  return { property: { id: pid, name: property.name, tagline: property.tagline || '' }, links: links };
 }
 
 function logClick_(propertyId, linkType, chipId, device, visitor) {
@@ -408,6 +429,7 @@ function logSurvey_(chipId, answer, device, visitor) {
 
 /** Appends a row under a lock. Returns false instead of throwing, so guests are never blocked. */
 function appendRow_(tab, row) {
+  forgetTables_();
   try {
     const lock = LockService.getScriptLock();
     lock.waitLock(5000);
@@ -678,8 +700,26 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const EMAIL_RE = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 /** Every admin action goes through here, after verifyUser_ has passed. */
+/* ── Result cache: keeps pages fast. Any admin change or note bumps the version, so old results are never reused. ── */
+const RESULT_CACHE_SECONDS = 120;
+function cacheVersion_() { return CacheService.getScriptCache().get('ver') || '1'; }
+function bumpCacheVersion_() { CacheService.getScriptCache().put('ver', String(Date.now()), 21600); }
+function cached_(key, seconds, compute) {
+  const cache = CacheService.getScriptCache();
+  const full = 'r:' + cacheVersion_() + ':' + key;
+  const hit = cache.get(full);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* recompute */ } }
+  const value = compute();
+  try {
+    const text = JSON.stringify(value);
+    if (text.length < 95000) cache.put(full, text, seconds);
+  } catch (e) { /* too big to cache: fine */ }
+  return value;
+}
+
 function adminAction_(user, body) {
   if (user.role !== 'admin') return { ok: false, error: 'admin_only' };
+  if (body.action !== 'adminData' && body.action !== 'viewAsList') bumpCacheVersion_();
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -752,6 +792,7 @@ function fail_(msg) { return { ok: false, error: msg }; }
 /* ── Generic upsert / delete on a tab, matched by a key function ── */
 
 function upsertRow_(tab, match, record) {
+  forgetTables_();
   const sh = getSheet_(tab);
   const values = sh.getDataRange().getValues();
   const headers = values[0];
@@ -769,6 +810,7 @@ function upsertRow_(tab, match, record) {
 }
 
 function deleteRows_(tab, match) {
+  forgetTables_();
   const sh = getSheet_(tab);
   const values = sh.getDataRange().getValues();
   const headers = values[0];
@@ -864,7 +906,18 @@ function getSheet_(name) {
   return sh;
 }
 
+// Each request reads a tab at most once (Apps Script globals reset on every request).
+let TABLE_MEMO_ = {};
+function forgetTables_() { TABLE_MEMO_ = {}; }
+
 function readTable_(name) {
+  if (TABLE_MEMO_[name]) return TABLE_MEMO_[name];
+  const rows = readTableFresh_(name);
+  TABLE_MEMO_[name] = rows;
+  return rows;
+}
+
+function readTableFresh_(name) {
   const values = getSheet_(name).getDataRange().getValues();
   const headers = values.shift() || [];
   return values
