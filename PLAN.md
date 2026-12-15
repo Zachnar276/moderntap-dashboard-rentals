@@ -182,3 +182,12 @@ Re-ordered for the Ocean Club of Duck owner meeting (late November 2026).
 9. **Bookings import (later).** Confirmed rebookings and conversion rate.
 
 Each step gets tested before the next one starts.
+
+**DeepDive** (private owner deep dives; filled by Claude from the owner portal + Twiddy.com, refreshed monthly)
+| row_id | property_ids | section | json | updated |
+|---|---|---|---|---|
+
+`section` is `summary`, `actions` or `house`. A row is returned only to someone who can see **every** house in
+its `property_ids`, and only if they are an owner of those houses or an admin listed in `DEEPDIVE_ADMINS` in Code.gs.
+Twiddy and manager logins never get deep dive rows. **Real owner numbers live only in the Sheet: never commit them
+to this repo, which is public.** The page (`deepdive.html`) holds no data and fetches it after sign-in.

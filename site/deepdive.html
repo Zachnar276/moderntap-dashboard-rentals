@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Deep dive · ModernTap</title>
+  <!-- PRIVATE PAGE. This file holds no owner data. Everything shown is fetched after Google sign-in from the
+       Apps Script "deepdive" action, which returns rows only to the owner of those houses or to DEEPDIVE_ADMINS. -->
+  <style>
+    :root { --ink:#14212b; --ink-2:#4b5862; --ink-3:#7c8790; --line:#e7e0d2; --sea:#16607f; --blue:#2a78d6; --sand:#f6efe3;
+            --up:#0a7a3d; --down:#b4232a; --warn-bg:#fff6e0; --warn:#7a5a12; --coral:#c2502a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #ece6da; color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+    .toolbar { max-width: 8.5in; margin: 0 auto; padding: 14px 4px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .toolbar a { color: var(--sea); font-weight: 600; text-decoration: none; margin-right: auto; }
+    .toolbar button { font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 999px; border: 1px solid #cfc6b5; background: #fff; cursor: pointer; }
+    .toolbar .print { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .page { max-width: 8.5in; margin: 0 auto 32px; background: #fff; padding: .55in .6in; box-shadow: 0 10px 40px rgba(20,33,43,.15); }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid var(--sea); padding-bottom: 14px; }
+    .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; color: var(--sea); }
+    .logo svg { width: 22px; height: 22px; }
+    h1 { font-size: 26px; margin: 10px 0 2px; letter-spacing: -.01em; }
+    .meta { color: var(--ink-2); }
+    .right { text-align: right; color: var(--ink-2); font-size: 13px; }
+    .private { display: inline-block; margin-top: 6px; background: #fdecec; color: #8a1f1f; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+    h2 { font-size: 17px; margin: 26px 0 10px; }
+    h3 { font-size: 15px; margin: 18px 0 8px; }
+    .points { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .point { background: #f4f8fb; border-radius: 10px; padding: 10px 14px; }
+    .point .l { font-size: 12px; color: var(--ink-2); }
+    .point b { display: block; font-size: 16px; margin: 2px 0; }
+    .point .n { font-size: 12px; color: var(--ink-2); }
+    ol.actions { padding-left: 20px; margin: 0; }
+    ol.actions li { margin-bottom: 10px; }
+    ol.actions .what { font-weight: 700; }
+    ol.actions .tags { font-size: 12px; color: var(--ink-2); }
+    ol.actions .worth { color: var(--up); font-weight: 700; }
+    .house { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 4px; break-before: page; }
+    .house h2 { margin-top: 16px; }
+    .house .sub { color: var(--ink-2); font-size: 13px; margin-top: -6px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+    .kpi { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .kpi .l { font-size: 12px; color: var(--ink-2); }
+    .kpi .v { font-size: 22px; font-weight: 800; line-height: 1.15; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi .d { font-size: 12px; color: var(--ink-2); }
+    .up { color: var(--up); font-weight: 700; } .down { color: var(--down); font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-size: 11.5px; color: var(--ink-2); font-weight: 600; border-bottom: 2px solid var(--line); }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr.self td { background: #f4f8fb; font-weight: 600; }
+    .pri { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }
+    .pri.high { background: #fdecec; color: #8a1f1f; } .pri.medium { background: var(--warn-bg); color: var(--warn); } .pri.low { background: #eef4ee; color: #2f5d34; }
+    .note { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; margin: 10px 0; }
+    .none { color: var(--ink-3); }
+    .defs { margin-top: 22px; font-size: 11.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
+    .defs b { color: var(--ink); }
+    .jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+    .jump a { font-size: 12.5px; font-weight: 600; color: var(--sea); background: #eef5f8; border-radius: 999px; padding: 4px 10px; text-decoration: none; }
+    .status { max-width: 8.5in; margin: 40px auto; text-align: center; color: var(--ink-2); }
+    .viewas-banner { display: flex; justify-content: center; gap: 12px; align-items: center; background: #3b2a6b; color: #fff; padding: 8px 14px; font-size: 14px; }
+    .viewas-banner button { font: inherit; font-weight: 600; background: #fff; color: #3b2a6b; border: 0; border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+    .table-wrap { overflow-x: auto; }
+    .hidden { display: none !important; }
+    @media (max-width: 700px) { .page { padding: 20px 16px; } .kpis { grid-template-columns: 1fr 1fr; } .points { grid-template-columns: 1fr; } .head { flex-direction: column; } .right { text-align: left; } }
+    @media print {
+      @page { size: letter; margin: .45in; }
+      body { background: #fff; }
+      .toolbar, .status, .viewas-banner, .jump { display: none !important; }
+      .page { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tr, .kpi, .point, li { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="/dashboard.html">← Dashboard</a>
+    <button type="button" class="print" id="print">Print / Save as PDF</button>
+  </div>
+  <p class="status" id="status">Loading your deep dive…</p>
+
+  <article class="page hidden" id="page">
+    <div class="head">
+      <div>
+        <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9a8 8 0 0 1 12 0"/><path d="M8.5 12a4.5 4.5 0 0 1 7 0"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/></svg>ModernTap</div>
+        <h1>Owner deep dive</h1>
+        <div class="meta" id="who"></div>
+        <span class="private">Private · for the owners only</span>
+      </div>
+      <div class="right"><div id="updated"></div><div>Refreshed monthly</div></div>
+    </div>
+
+    <div id="summary"></div>
+    <div id="actions"></div>
+    <div class="jump" id="jump"></div>
+    <div id="houses"></div>
+
+    <div class="defs">
+      <b>Income:</b> total rental income from the Twiddy owner portal. <b>Net:</b> income after Twiddy's 10% commission and the expenses in the portal's income and expense report; your share applies your ownership percentage.
+      <b>Captured:</b> what the home earned compared with every week of the year at Twiddy's final price (owner-use weeks are included, so it's a rough guide).
+      <b>Pace:</b> 2027 booked so far compared with last year at the same date. <b>Summer list total:</b> all June–August weeks added up at list price.
+      <b>Competitors:</b> nearby homes of similar size on Twiddy.com, from public prices, calendars and reviews.
+    </div>
+  </article>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+  (function () {
+    if (!MTAuth.requireSignIn()) return;
+    function $(id) { return document.getElementById(id); }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function money(n) {
+      if (n == null || isNaN(n)) return '—';
+      n = Number(n);
+      if (Math.abs(n) >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+      if (Math.abs(n) >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
+      return '$' + Math.round(n);
+    }
+    function pct(n) { return n == null || isNaN(n) ? '—' : Math.round(Number(n) * 100) + '%'; }
+    function signed(n) {
+      if (n == null || isNaN(n)) return el('span', 'none', '—');
+      var p = Math.round(Number(n) * 100);
+      return el('span', p > 0 ? 'up' : p < 0 ? 'down' : '', (p > 0 ? '+' : '') + p + '%');
+    }
+    function fdate(s) {
+      var d = new Date(String(s) + 'T12:00:00');
+      return isNaN(d) ? String(s || '') : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function kpi(label, value, detail) {
+      var k = el('div', 'kpi');
+      k.appendChild(el('div', 'l', label));
+      var v = el('div', 'v'); if (value instanceof Node) v.appendChild(value); else v.textContent = value; k.appendChild(v);
+      if (detail) { var d = el('div', 'd'); if (detail instanceof Node) d.appendChild(detail); else d.textContent = detail; k.appendChild(d); }
+      return k;
+    }
+    function cell(tr, content, cls) {
+      var td = el('td', cls || null);
+      if (content instanceof Node) td.appendChild(content); else td.textContent = content == null ? '—' : content;
+      tr.appendChild(td);
+    }
+
+    function renderSummary(s) {
+      var box = $('summary');
+      box.appendChild(el('h2', null, s.title || 'Portfolio at a glance'));
+      var grid = el('div', 'points');
+      (s.points || []).forEach(function (p) {
+        var d = el('div', 'point');
+        d.appendChild(el('div', 'l', p.label));
+        d.appendChild(el('b', null, p.value));
+        if (p.note) d.appendChild(el('div', 'n', p.note));
+        grid.appendChild(d);
+      });
+      box.appendChild(grid);
+      if (s.sources) box.appendChild(el('p', 'meta', 'Sources: ' + s.sources));
+    }
+
+    function renderActions(a) {
+      var box = $('actions');
+      box.appendChild(el('h2', null, a.title || 'Start here'));
+      var ol = el('ol', 'actions');
+      (a.items || []).forEach(function (it) {
+        var li = el('li');
+        li.appendChild(el('div', 'what', it.do));
+        li.appendChild(el('div', null, it.why));
+        var t = el('div', 'tags');
+        t.appendChild(document.createTextNode(it.house + ' · by ' + fdate(it.by) + ' · '));
+        t.appendChild(el('span', 'worth', it.worth));
+        li.appendChild(t);
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    }
+
+    function renderHouse(h, anchor) {
+      var box = el('section', 'house');
+      box.id = anchor;
+      box.appendChild(el('h2', null, h.name));
+      var sub = [h.code];
+      if (h.own != null) sub.push(h.own >= 1 ? 'Fully owned' : Math.round(h.own * 100) + '% ownership');
+      if (h.maintenance2027) sub.push('2027 maintenance block: ' + h.maintenance2027);
+      box.appendChild(el('div', 'sub', sub.join(' · ')));
+      if (h.newHome) box.appendChild(el('div', 'note', h.newHome));
+
+      var inc = h.income || {};
+      var k = el('div', 'kpis');
+      var years = ['2024', '2025', '2026'].filter(function (y) { return inc[y] != null; });
+      var trend = years.length > 1 ? years[0] + '–26: ' + years.map(function (y) { return money(inc[y]); }).join(' → ')
+                : years.length === 1 ? 'First full year' : 'No full year yet';
+      k.appendChild(kpi('2026 rental income', money(inc['2026']), trend));
+      k.appendChild(kpi('2027 booked so far', money(h.booked2027), (function () { var s = el('span'); s.appendChild(signed(h.pace2027)); s.appendChild(document.createTextNode(' vs last year’s pace')); return s; })()));
+      var net = h.net2026;
+      k.appendChild(kpi('2026 net (after commission + expenses)', net ? money(net.net) : '—',
+        net ? (h.own < 1 ? 'Your share ' + money(net.yourShare) + ' · ' : '') + pct(net.margin) + ' margin' : 'No full year yet'));
+      var cap = h.capture2026;
+      k.appendChild(kpi('Captured of calendar value', cap ? pct(cap.captured) : '—', cap ? money(cap.gap) + ' left on the table' : 'No full year yet'));
+      box.appendChild(k);
+
+      var k2 = el('div', 'kpis');
+      var o = h.open2027 || {};
+      k2.appendChild(kpi('Open 2027 weeks', String(o.weeks == null ? '—' : o.weeks), money(o.value) + ' at list price'));
+      var dsc = h.discounts2026;
+      k2.appendChild(kpi('2026 last-minute cuts', dsc ? dsc.weeks + ' weeks' : '—', dsc ? money(dsc.dollars) + ' cut · avg ' + pct(dsc.avgCut) : ''));
+      var su = h.summer2027 || {};
+      k2.appendChild(kpi('2027 summer list total', money(su.listTotal), (function () { var s = el('span'); s.appendChild(signed(su.change)); s.appendChild(document.createTextNode(' vs 2026')); return s; })()));
+      k2.appendChild(kpi('Public reviews', String(h.reviews == null ? '—' : h.reviews), h.added2027 ? 'New for 2027: ' + h.added2027 : ''));
+      box.appendChild(k2);
+
+      // Competitors
+      box.appendChild(el('h3', null, 'Competitors · ' + (h.compSet || '')));
+      var wrap = el('div', 'table-wrap');
+      var tbl = el('table');
+      var hr = el('tr');
+      [['Home', ''], ['Beds', 'n'], ['2027 summer list total', 'n'], ['vs 2026', 'n'], ['2026 cut weeks', 'n'], ['Avg cut', 'n'], ['Open 2027 weeks', 'n'], ['Reviews', 'n']]
+        .forEach(function (c) { hr.appendChild(el('th', c[1] || null, c[0])); });
+      tbl.appendChild(hr);
+      var self = { name: h.name + ' (this home)', beds: null, summer2027: su.listTotal, change: su.change,
+                   discountWeeks2026: dsc ? dsc.weeks : null, avgCut2026: dsc ? dsc.avgCut : null, open2027: o.weeks, reviews: h.reviews, self: true };
+      [self].concat(h.comps || []).forEach(function (c) {
+        var tr = el('tr', c.self ? 'self' : null);
+        cell(tr, c.name);
+        cell(tr, c.beds, 'n');
+        cell(tr, money(c.summer2027), 'n');
+        cell(tr, signed(c.change), 'n');
+        cell(tr, c.discountWeeks2026, 'n');
+        cell(tr, pct(c.avgCut2026), 'n');
+        cell(tr, c.open2027, 'n');
+        cell(tr, c.reviews, 'n');
+        tbl.appendChild(tr);
+      });
+      wrap.appendChild(tbl);
+      box.appendChild(wrap);
+      var adds = (h.comps || []).filter(function (c) { return c.added2027; });
+      if (adds.length) {
+        box.appendChild(el('p', 'meta', 'Competitor upgrades for 2027: ' +
+          adds.map(function (c) { return c.name + ' (' + c.added2027 + ')'; }).join('; ')));
+      }
+
+      // Complaints
+      box.appendChild(el('h3', null, 'Guest complaints to fix'));
+      if (!(h.complaints || []).length) {
+        box.appendChild(el('p', 'none', 'No specific complaints in recent public reviews.'));
+      } else {
+        var t2 = el('table');
+        var h2r = el('tr');
+        ['When', 'Area', 'What guests said', 'Suggested fix', 'Priority'].forEach(function (c) { h2r.appendChild(el('th', null, c)); });
+        t2.appendChild(h2r);
+        h.complaints.forEach(function (c) {
+          var tr = el('tr');
+          cell(tr, c.when); cell(tr, c.area); cell(tr, c.said); cell(tr, c.fix);
+          cell(tr, el('span', 'pri ' + (['high', 'medium', 'low'].indexOf(c.priority) >= 0 ? c.priority : 'low'), c.priority));
+          t2.appendChild(tr);
+        });
+        box.appendChild(t2);
+      }
+      return box;
+    }
+
+    function render(data) {
+      var u = data.user || {};
+      MTAuth.showViewAs(u);
+      var secs = data.sections || [];
+      if (!secs.length) {
+        $('status').textContent = 'There is no deep dive for your homes yet.';
+        return;
+      }
+      $('who').textContent = 'Prepared for ' + (u.name || u.email || '');
+      var latest = secs.map(function (s) { return s.updated; }).filter(Boolean).sort().pop();
+      $('updated').textContent = latest ? 'Data as of ' + fdate(latest) : '';
+      secs.filter(function (s) { return s.section === 'summary'; }).forEach(function (s) { renderSummary(s.data); });
+      secs.filter(function (s) { return s.section === 'actions'; }).forEach(function (s) { renderActions(s.data); });
+      var houses = secs.filter(function (s) { return s.section === 'house'; })
+        .sort(function (a, b) { return String(a.data.name).localeCompare(String(b.data.name)); });
+      houses.forEach(function (s, i) {
+        var anchor = 'h-' + i;
+        var a = el('a', null, s.data.name); a.href = '#' + anchor; $('jump').appendChild(a);
+        $('houses').appendChild(renderHouse(s.data, anchor));
+      });
+      document.title = 'Owner deep dive · ModernTap';
+      $('status').classList.add('hidden');
+      $('page').classList.remove('hidden');
+    }
+
+    $('print').addEventListener('click', function () { window.print(); });
+
+    MTAuth.api('deepdive')
+      .then(function (data) {
+        if (data.ok) render(data);
+        else if (data.error === 'deepdive_not_allowed') $('status').textContent = 'Deep dives are only available to the homes’ owners.';
+        else $('status').textContent = 'Couldn’t load the deep dive. Try again in a minute.';
+      })
+      .catch(function (e) {
+        if (e && /signed_out|not_authorized|view_as_ended/.test(e.message)) return;
+        $('status').textContent = 'Couldn’t load the deep dive. Check your connection and try again.';
+      });
+  })();
+  </script>
+</body>
+</html>

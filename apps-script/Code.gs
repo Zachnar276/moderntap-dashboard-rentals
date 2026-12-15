@@ -17,6 +17,8 @@ const TABS = {
   Surveys: ['timestamp', 'property_id', 'chip_id', 'link_type', 'answer', 'device'],
   Notes: ['note_id', 'property_id', 'date', 'note', 'author'],
   Bookings: ['booking_id', 'property_id', 'booked_date', 'stay_start', 'source'],
+  // Private owner deep dives. Real income and pricing numbers: never copy these into the repo or the site.
+  DeepDive: ['row_id', 'property_ids', 'section', 'json', 'updated'],
 };
 
 const LINK_TYPES = ['rebook', 'wifi', 'guide', 'howto', 'review', 'local', 'other'];
@@ -143,6 +145,7 @@ function doGet(e) {
  *   any request can include viewAs: 'email' (admins only; read-only preview)
  *   { action: 'houses' }                       list of houses this user can see (for the house switcher)
  *   { action: 'stats', property: 'ocd-001', days: 30 }
+ *   { action: 'deepdive' }                    private owner deep dive (owners of those houses + DEEPDIVE_ADMINS only)
  *   admin only: adminData, saveProperty, saveChip, deleteChip, saveLink, deleteLink, saveUser, deleteUser
  */
 function doPost(e) {
@@ -172,6 +175,8 @@ function doPost(e) {
           .filter(function (p) { return user.propertyIds.indexOf(String(p.property_id)) >= 0; })
           .map(function (p) { return { id: String(p.property_id), name: p.name }; })
           .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }) });
+      case 'deepdive':
+        return json_(getDeepDive_(user));
       case 'stats':
         if (user.propertyIds.indexOf(String(body.property)) < 0) {
           return json_({ ok: false, error: 'no_access' });
@@ -192,6 +197,45 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: errText_(err) });
   }
+}
+
+/* ───────────────────────── Owner deep dive (private) ───────────────────────── */
+
+// Deep dives hold an owner's real income, net and pricing numbers, so the rules are stricter than the dashboard's:
+//   - an owner sees deep dive rows only for houses on their own Users row;
+//   - admins see them only if their email is on this list (an admin "View as" preview counts as the admin);
+//   - Twiddy and manager logins never get deep dive data.
+// A row covering several houses (portfolio summary, action plan) is shown only to someone who can see ALL of them,
+// so a partner in one house never sees numbers for the others.
+const DEEPDIVE_ADMINS = ['zachnar276@gmail.com'];
+
+function canSeeDeepDive_(user) {
+  const realEmail = String(user.viewingAsBy || user.email || '').toLowerCase();
+  if (DEEPDIVE_ADMINS.indexOf(realEmail) >= 0) return true;
+  return user.role === 'owner' && !user.viewingAsBy;
+}
+
+function getDeepDive_(user) {
+  if (!canSeeDeepDive_(user)) return { ok: false, error: 'deepdive_not_allowed' };
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('DeepDive');
+  if (!sh) return { ok: true, user: publicUser_(user), sections: [] };
+  const allowed = user.propertyIds;
+  const sections = readTable_('DeepDive')
+    .map(function (r) {
+      const ids = String(r.property_ids || '').split(/[,\s]+/).filter(Boolean);
+      return { r: r, ids: ids };
+    })
+    .filter(function (x) {
+      return x.ids.length > 0 && x.ids.every(function (id) { return allowed.indexOf(id) >= 0; });
+    })
+    .map(function (x) {
+      let data = null;
+      try { data = JSON.parse(String(x.r.json || 'null')); } catch (e) { data = null; }
+      const upd = x.r.updated instanceof Date ? x.r.updated.toISOString().slice(0, 10) : String(x.r.updated || '');
+      return { id: String(x.r.row_id), section: String(x.r.section), propertyIds: x.ids, updated: upd, data: data };
+    })
+    .filter(function (x) { return x.data !== null; });
+  return { ok: true, user: publicUser_(user), sections: sections };
 }
 
 /* ───────────────────────── Sign in with Google ───────────────────────── */

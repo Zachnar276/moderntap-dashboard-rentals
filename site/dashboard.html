@@ -28,6 +28,7 @@
         <button type="button" data-days="90">90 days</button>
       </div>
       <a class="linkbtn report-link" id="report-link" href="/report.html">Owner report (PDF)</a>
+      <a class="linkbtn report-link hidden" id="deepdive-link" href="/deepdive.html">Deep dive</a>
       <label class="switch">House
         <select data-house-switcher data-current="all" disabled><option>Loading…</option></select>
       </label>
@@ -557,6 +558,8 @@
       $('who').textContent = '';
       $('who').appendChild(el('b', null, u.name || u.email));
       $('who').appendChild(el('span', 'role-pill', u.role));
+      // Deep dives hold private income numbers: only owners and admins get the link (the API checks again).
+      $('deepdive-link').classList.toggle('hidden', !(u.role === 'owner' || u.role === 'admin'));
       if (u.role === 'admin' && !u.viewingAsBy && !$('admin-link')) {
         var a = el('a', 'linkbtn', 'Admin');
         a.id = 'admin-link';
