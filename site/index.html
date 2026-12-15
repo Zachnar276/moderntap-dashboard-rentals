@@ -6,27 +6,32 @@
   <meta name="robots" content="noindex">
   <title>Sign in · ModernTap Dashboard</title>
   <link rel="stylesheet" href="/css/dash.css">
-  <link rel="stylesheet" href="/css/beach.css">
+  <link rel="stylesheet" href="/css/app.css">
   <style>
-    .signin-scene { min-height: 46vh; }
-    .signin { margin: -18vh auto 0; position: relative; z-index: 2; background: var(--surface); border-radius: 22px;
-      padding: 28px 24px; box-shadow: 0 10px 40px rgba(11, 58, 83, 0.16); max-width: 420px; }
-    .signin .brand { font-weight: 700; color: #0b3a53; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; }
-    @media (max-width: 480px) { .signin { margin-left: 12px; margin-right: 12px; } }
+    body { margin: 0; min-height: 100vh; background: var(--mt-navy); display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+    .signin { background: #fff; color: var(--mt-navy); border-radius: 18px; padding: 32px 28px; max-width: 400px; width: 100%; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+    .signin .logo { display: flex; align-items: center; gap: 9px; font: 600 20px/1 var(--mt-head); color: var(--mt-navy); }
+    .signin .logo svg { width: 24px; height: 24px; color: var(--mt-teal); }
+    .signin h1 { font: 600 24px/1.25 var(--mt-head); margin: 22px 0 6px; color: var(--mt-navy); }
+    .signin p { color: var(--mt-navy-2); margin: 0 0 20px; }
+    .signin .fine { margin-top: 20px; font-size: 12.5px; color: #6b7f88; }
+    .signin .fine a { color: var(--mt-teal-ink); }
+    .signin .tag { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--mt-line); font-size: 12.5px; color: #6b7f88; }
+    .msg { margin-top: 12px; font-size: 14px; color: var(--mt-navy-2); }
+    .msg.error { color: #b4232a; }
   </style>
 </head>
 <body>
-  <div class="signin-scene" data-beach-scene></div>
   <main class="signin">
-    <div class="brand">ModernTap · Outer Banks</div>
-    <h1>Owner &amp; manager dashboard</h1>
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9a8 8 0 0 1 12 0"/><path d="M8.5 12a4.5 4.5 0 0 1 7 0"/><circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/></svg>ModernTap</div>
+    <h1>Owner dashboard</h1>
     <p>Sign in with the Google account ModernTap added for you.</p>
     <div id="gsi"></div>
     <div id="msg" class="msg" role="status"></div>
     <div class="fine">Only accounts added by ModernTap can see property stats. · <a href="/privacy.html">Guest privacy</a></div>
+    <div class="tag">Smart plaques for Outer Banks vacation rentals · modern-tap.com · (908) 472-5733</div>
   </main>
 
-  <script src="/js/beach.js"></script>
   <script src="/js/config.js"></script>
   <script src="/js/auth.js"></script>
   <script>
