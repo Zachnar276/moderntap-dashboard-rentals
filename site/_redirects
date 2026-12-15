@@ -3,3 +3,6 @@
 
 # House page without a tap: /h/PROPERTY_ID
 /h/*    /house.html    200
+
+# Owner portfolio: every home from one owner group, with rewards (/homes/SLUG)
+/homes/*  /homes.html  200

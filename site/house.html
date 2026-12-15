@@ -123,6 +123,13 @@
     .help-box b { display: block; margin-bottom: 6px; }
     .help-box a { display: inline-block; margin: 2px 12px 2px 0; font-weight: 600; color: var(--ocean-2); }
 
+    /* Link to the owners' other homes (/homes/SLUG) */
+    a.portfolio { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; text-decoration: none; border-top: 5px solid var(--coral); }
+    a.portfolio .eyebrow { color: var(--coral); }
+    a.portfolio h3 { font-size: 18px; margin: 0 0 4px; }
+    a.portfolio p { margin: 0; color: var(--ink-2); font-size: 14px; }
+    a.portfolio .chev svg { width: 20px; height: 20px; }
+
     footer { text-align: center; color: var(--ink-3); font-size: 12px; padding: 8px 16px 28px; }
 
     .state { text-align: center; padding: 40px 12px; color: var(--ink-2); }
@@ -162,6 +169,14 @@
       <section id="survey" class="card survey hidden" aria-live="polite"></section>
       <h2 class="section-title" id="more-title">For your stay</h2>
       <section class="card list" id="list"></section>
+      <a id="portfolio" class="card portfolio hidden" href="#">
+        <div>
+          <p class="eyebrow">More homes from the same owners</p>
+          <h3 id="portfolio-count">See the whole collection</h3>
+          <p>Oceanfront and soundfront homes in Duck and Corolla, with rewards for returning guests.</p>
+        </div>
+        <span class="chev"></span>
+      </a>
     </div>
 
     <section class="card about" id="about">
@@ -182,6 +197,7 @@
 
   <script src="/js/beach.js"></script>
   <script src="/js/config.js"></script>
+  <script src="/js/portfolios.js"></script>
   <script>
   (function () {
     var cfg = window.MODERNTAP;
@@ -385,6 +401,18 @@
       }
       renderList(data.links.filter(function (l) { return l !== focus; }));
       if (!data.chip) $('about-title').textContent = 'This home uses ModernTap plaques';
+
+      // Link to the owners' other homes, if this house is part of a portfolio.
+      var slug = window.MT_PORTFOLIO_FOR ? window.MT_PORTFOLIO_FOR(data.property.id) : null;
+      if (slug) {
+        var others = window.MT_PORTFOLIOS[slug].homes.length - 1;
+        var pl = $('portfolio');
+        pl.href = '/homes/' + encodeURIComponent(slug) + '?from=' + encodeURIComponent(data.property.id) +
+          (data.chip ? '&chip=' + encodeURIComponent(data.chip) : '') + (isPreview ? '&preview=1' : '');
+        $('portfolio-count').textContent = others + ' more homes to book';
+        pl.querySelector('.chev').innerHTML = CHEVRON;
+        pl.classList.remove('hidden');
+      }
 
       $('loading').classList.add('hidden');
       $('content').classList.remove('hidden');
