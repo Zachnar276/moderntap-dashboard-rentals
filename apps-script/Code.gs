@@ -21,6 +21,10 @@ const TABS = {
   DeepDive: ['row_id', 'property_ids', 'section', 'json', 'updated'],
   // Plaque setup checklist (admin only): NFC link written, tested on iPhone and Android, installed date.
   PlaqueChecks: ['chip_id', 'written', 'iphone', 'android', 'installed', 'note', 'updated', 'updated_by'],
+  // Review scout (filled by the daily scheduled task; read by Review insights). Public reviews, tagged; private strategy.
+  ScoutHomes: ['code', 'name', 'town', 'bedrooms', 'url', 'why_comparable', 'added', 'pool', 'location', 'sleeps', 'owner_home', 'status', 'last_checked', 'reviews_read'],
+  ScoutReviews: ['review_key', 'home_code', 'home_name', 'stayed', 'praise_themes', 'knock_themes', 'short_note', 'first_seen', 'group_type', 'rating', 'owner_home'],
+  ScoutThemes: ['theme_id', 'label', 'covers'],
 };
 
 const LINK_TYPES = ['rebook', 'wifi', 'guide', 'howto', 'review', 'local', 'other'];
@@ -185,6 +189,8 @@ function doPost(e) {
           .filter(function (u) { return u.email && u.email !== user.email && ROLES.indexOf(u.role) >= 0 && PAUSED_ROLES.indexOf(u.role) < 0; }) });
       case 'deepdive':
         return json_(getDeepDive_(user));
+      case 'insights':
+        return json_(getInsights_(user));
       case 'stats':
         if (user.propertyIds.indexOf(String(body.property)) < 0) {
           return json_({ ok: false, error: 'no_access' });
@@ -246,6 +252,59 @@ function getDeepDive_(user) {
     })
     .filter(function (x) { return x.data !== null; });
   return { ok: true, user: publicUser_(user), sections: sections };
+}
+
+/* ───────────────────────── Review insights (private) ───────────────────────── */
+
+// Same access rule as the deep dive. Returns the scout's tagged reviews so the page can weigh them;
+// the weighting formula lives in site/js/insights-score.js. Reviewer names (inside review_key) never leave the Sheet.
+// Reviews of an owner's own homes are returned only for homes on that user's row.
+const SCOUT_CODE_TO_PROPERTY = { EC3: 'sts-001', ER009: 'pib-001', E095: 'frw-001', B107: 'ocd-001',
+  BFS61: 'ocf-001', BFS68: 'rcb-001', BFS67: 'rbh-001', B174: 'ssc-001' };
+
+function ym_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'America/New_York', 'yyyy-MM');
+  return String(v || '').trim().slice(0, 7);
+}
+function ymd_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'America/New_York', 'yyyy-MM-dd');
+  return String(v || '').trim().slice(0, 10);
+}
+function list_(v) { return String(v || '').split(/[,;\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean); }
+function yes_(v) { return isTrue_(v) || String(v).trim().toLowerCase() === 'yes'; }
+
+function getInsights_(user) {
+  if (!canSeeDeepDive_(user)) return { ok: false, error: 'deepdive_not_allowed' };
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName('ScoutReviews') || !ss.getSheetByName('ScoutHomes')) return { ok: true, user: publicUser_(user), homes: [], reviews: [], themes: [] };
+  const key = 'ins:' + String(user.viewingAsBy || user.email) + ':' + user.propertyIds.join(',');
+  const out = cached_(key, 300, function () {
+    const mayOwn = function (code) {
+      const pid = SCOUT_CODE_TO_PROPERTY[String(code).toUpperCase()];
+      return pid && user.propertyIds.indexOf(pid) >= 0;
+    };
+    const homes = readTable_('ScoutHomes')
+      .map(function (h) {
+        return { code: String(h.code || '').trim().toUpperCase(), name: String(h.name || ''), town: String(h.town || ''),
+          bedrooms: Number(h.bedrooms) || 0, pool: yes_(h.pool), location: String(h.location || '').toLowerCase(),
+          sleeps: Number(h.sleeps) || 0, owner: yes_(h.owner_home), status: String(h.status || '').toLowerCase(),
+          lastChecked: ymd_(h.last_checked), reviewsRead: Number(h.reviews_read) || 0 };
+      })
+      .filter(function (h) { return h.code && (!h.owner || mayOwn(h.code)); });
+    const reviews = readTable_('ScoutReviews')
+      .map(function (r) {
+        return { home: String(r.home_code || '').trim().toUpperCase(), stayed: ym_(r.stayed),
+          praise: list_(r.praise_themes), knock: list_(r.knock_themes), note: String(r.short_note || '').slice(0, 160),
+          seen: ymd_(r.first_seen), groups: list_(r.group_type), rating: Number(r.rating) || null, owner: yes_(r.owner_home) };
+      })
+      .filter(function (r) { return r.home && (!r.owner || mayOwn(r.home)); });
+    const themes = ss.getSheetByName('ScoutThemes') ? readTable_('ScoutThemes')
+      .map(function (t) { return { id: String(t.theme_id || '').trim().toLowerCase(), label: String(t.label || ''), covers: String(t.covers || '') }; })
+      .filter(function (t) { return t.id; }) : [];
+    return { homes: homes, reviews: reviews, themes: themes };
+  });
+  out.ok = true; out.user = publicUser_(user);
+  return out;
 }
 
 /* ───────────────────────── Sign in with Google ───────────────────────── */

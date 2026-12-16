@@ -71,6 +71,9 @@
   var deepLink = navLink('/deepdive.html', 'deep', 'Deep dive', path === '/deepdive.html');
   deepLink.hidden = true;
   nav.appendChild(deepLink);
+  var insLink = navLink('/insights.html', 'deep', 'Review insights', path === '/insights.html');
+  insLink.hidden = true;
+  nav.appendChild(insLink);
   nav.appendChild(navLink('/report.html?days=' + days(), 'report', 'Owner report (PDF)', path === '/report.html'));
   var adminSec = el('div', 'sec', 'ModernTap'); adminSec.hidden = true;
   var adminLink = navLink('/admin.html', 'admin', 'Admin settings', path === '/admin.html'); adminLink.hidden = true;
@@ -135,6 +138,7 @@
     role.textContent = u.viewingAsBy ? u.role + ' · preview' : u.role;
     role.hidden = false;
     deepLink.hidden = !(u.role === 'owner' || u.role === 'admin');
+    insLink.hidden = deepLink.hidden;
     var isAdmin = u.role === 'admin' && !u.viewingAsBy;
     adminSec.hidden = !isAdmin;
     adminLink.hidden = !isAdmin;

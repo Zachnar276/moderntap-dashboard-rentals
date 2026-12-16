@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Review insights · ModernTap</title>
+  <!-- PRIVATE PAGE. Holds no data. Reviews load after Google sign-in from the Apps Script "insights" action
+       (same access rule as the deep dive). The weighting formula is in /js/insights-score.js. -->
+  <link rel="stylesheet" href="/css/app.css">
+  <style>
+    :root { --ink:#14212b; --ink-2:#4b5862; --ink-3:#7c8790; --line:#e3ded3; --up:#0a7a3d; --up-bg:#e4f4ea; --down:#b4232a; --down-bg:#fbe7e7;
+            --warn:#7a5a12; --warn-bg:#fff4d6; --teal:#05bebe; --teal-ink:#037c7c; --navy:#0a283e; }
+    body { margin: 0; background: #f4f1ea; color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 1040px; margin: 0 auto; padding: 26px 24px 60px; }
+    h1 { font: 600 28px/1.2 Poppins, system-ui, sans-serif; margin: 0 0 4px; color: var(--navy); }
+    .lede { color: var(--ink-2); margin: 0 0 18px; max-width: 70ch; }
+    .private { display: inline-block; background: #fdecec; color: #8a1f1f; border-radius: 6px; padding: 1px 8px; font-size: 12px; font-weight: 700; margin-left: 6px; vertical-align: middle; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; }
+    .cov { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+    .cov .k span { display: block; font-size: 12px; color: var(--ink-2); }
+    .cov .k b { font: 600 24px/1.2 Poppins, system-ui, sans-serif; color: var(--navy); }
+    .meter { grid-column: 1 / -1; height: 10px; background: #e8f1f1; border-radius: 999px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--teal); border-radius: 999px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+    .seg button { font: 600 13px system-ui, sans-serif; border: 0; background: none; padding: 7px 14px; border-radius: 999px; cursor: pointer; color: var(--ink-2); min-height: 36px; }
+    .seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+    select { font: 500 13px system-ui, sans-serif; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; min-height: 38px; }
+    label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
+    .theme { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+    .theme > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 6px 14px; align-items: center; }
+    .theme > summary::-webkit-details-marker { display: none; }
+    .theme .name { font-weight: 650; font-size: 15px; }
+    .theme .facts { font-size: 12.5px; color: var(--ink-2); }
+    .bar { height: 8px; background: #eef0f0; border-radius: 999px; overflow: hidden; }
+    .bar i { display: block; height: 100%; border-radius: 999px; background: var(--up); }
+    .knock .bar i { background: var(--down); }
+    .w { display: grid; gap: 3px; font-size: 11.5px; color: var(--ink-3); text-align: right; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; grid-column: 1 / -1; }
+    .tag { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: #eef2f4; color: var(--ink-2); }
+    .tag.pattern { background: var(--navy); color: #fff; }
+    .tag.rising { background: var(--warn-bg); color: var(--warn); }
+    .tag.onehome, .tag.oneoff { background: #f1efe9; color: var(--ink-3); }
+    .tag.grp { background: #e2f6f6; color: var(--teal-ink); }
+    .tag.you-ok { background: var(--up-bg); color: var(--up); }
+    .tag.you-gap { background: var(--warn-bg); color: var(--warn); }
+    .tag.you-bad { background: var(--down-bg); color: var(--down); }
+    .more { padding: 0 14px 14px; font-size: 13px; color: var(--ink-2); display: grid; gap: 8px; }
+    .more ul { margin: 0; padding-left: 18px; }
+    .more b { color: var(--ink); }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .theme > summary { grid-template-columns: minmax(0,1fr) 90px; } main { padding: 18px 14px 50px; } }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+    .tw { overflow-x: auto; }
+    details.how { font-size: 13px; color: var(--ink-2); }
+    details.how summary { cursor: pointer; font-weight: 600; color: var(--teal-ink); }
+    details.how ul { padding-left: 18px; }
+    .empty { color: var(--ink-2); padding: 18px; text-align: center; }
+    .status { max-width: 1040px; margin: 40px auto; padding: 0 24px; color: var(--ink-2); }
+    .hidden { display: none !important; }
+    h2 { font: 600 18px/1.3 Poppins, system-ui, sans-serif; margin: 22px 0 10px; color: var(--navy); }
+  </style>
+</head>
+<body>
+  <div class="status" id="status">Loading review insights…</div>
+  <main id="page" class="hidden">
+    <h1>Review insights <span class="private">Private</span></h1>
+    <p class="lede">What guests at big Duck and Corolla homes keep rewarding and knocking in their Twiddy reviews, weighted so repeated patterns rise to the top and one-off comments stay out of the headline.</p>
+
+    <section class="card">
+      <div class="cov" id="cov"></div>
+      <details class="how" style="margin-top:12px">
+        <summary>How the weighting works</summary>
+        <ul>
+          <li><b>Guests, not words.</b> A review counts a theme once, however many times it repeats it.</li>
+          <li><b>Spread across homes.</b> Ten guests at eight homes outranks ten at one home. A theme only one home gets is marked “One home”.</li>
+          <li><b>Recent counts more.</b> A review loses half its weight every two years.</li>
+          <li><b>Closer matches count more.</b> 10+ bedroom and oceanfront homes weigh more than 7–9 bedroom or soundfront ones.</li>
+          <li><b>Labels.</b> Pattern = 5+ guests across 3+ homes. Watch = more than a one-off, not yet a pattern. One-off = 1–2 guests. Rising = mentioned noticeably more in the last 12 months.</li>
+          <li><b>Who it matters to.</b> A group tag shows when that kind of guest mentions the theme at least 1.5× as often as guests overall.</li>
+        </ul>
+        Reviews are read and tagged daily by the review scout; the math runs on this page the same way every time.
+      </details>
+    </section>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Praise or knocks">
+        <button data-kind="praise" aria-pressed="true">What guests reward</button>
+        <button data-kind="knock" aria-pressed="false">What guests knock</button>
+      </div>
+      <select id="group" aria-label="Guest group"><option value="">All guests</option></select>
+      <label class="chk"><input type="checkbox" id="oneoffs"> Show one-offs</label>
+    </div>
+    <div id="list"></div>
+
+    <h2>Your homes vs the market</h2>
+    <div class="card tw"><table id="yours"></table></div>
+  </main>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/shell.js"></script>
+  <script src="/js/insights-score.js"></script>
+  <script>
+  (function () {
+    if (!MTAuth.requireSignIn()) return;
+    function $(id) { return document.getElementById(id); }
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    var DATA = null, KIND = 'praise';
+
+    function fdate(s) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); if (!m) return '—';
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function fmonth(s) {
+      var m = /^(\d{4})-(\d{2})/.exec(s || ''); if (!m) return '';
+      return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    }
+
+    function render() {
+      var R = MTInsights.score(DATA, { group: $('group').value });
+      var c = R.coverage;
+      var cov = $('cov'); cov.textContent = '';
+      [['Comparable homes read', c.done + ' of ' + c.comps], ['Coverage', c.pct + '%'], ['Guest reviews tagged', String(c.reviews)], ['Last checked', fdate(c.lastChecked)]]
+        .forEach(function (k) { var d = el('div', 'k'); d.appendChild(el('span', null, k[0])); d.appendChild(el('b', null, k[1])); cov.appendChild(d); });
+      var m = el('div', 'meter'); var mi = el('i'); mi.style.width = c.pct + '%'; m.appendChild(mi); cov.appendChild(m);
+
+      var list = $('list'); list.textContent = ''; list.className = KIND === 'knock' ? 'knock' : '';
+      var items = R[KIND].filter(function (x) { return $('oneoffs').checked || x.kind !== 'One-off'; });
+      if (!items.length) {
+        list.appendChild(el('div', 'card empty', c.reviews ? 'Nothing here yet for this filter.' : 'The scout hasn’t tagged any reviews yet. Its first run fills this in; check back tomorrow.'));
+      }
+      items.forEach(function (x) {
+        var d = el('details', 'theme'); var s = el('summary');
+        var left = el('div'); left.appendChild(el('div', 'name', x.label));
+        left.appendChild(el('div', 'facts', x.n + ' guest' + (x.n === 1 ? '' : 's') + ' · ' + x.homeCount + ' home' + (x.homeCount === 1 ? '' : 's') + ' · ' + Math.round(x.share * 100) + '% of weighted reviews'));
+        s.appendChild(left);
+        var w = el('div', 'w'); var b = el('div', 'bar'); var bi = el('i'); bi.style.width = Math.max(3, x.score) + '%'; b.appendChild(bi); w.appendChild(b); w.appendChild(el('span', null, 'Weight ' + x.score)); s.appendChild(w);
+        var tags = el('div', 'tags');
+        var cls = { 'Pattern': 'pattern', 'One home': 'onehome', 'One-off': 'oneoff', 'Watch': '' }[x.kind];
+        tags.appendChild(el('span', 'tag ' + cls, x.kind));
+        if (x.rising) tags.appendChild(el('span', 'tag rising', 'Rising'));
+        x.groups.forEach(function (g) { tags.appendChild(el('span', 'tag grp', g.label + ' ' + g.lift.toFixed(1) + '×')); });
+        if (KIND === 'praise') {
+          if (x.yoursKnock) tags.appendChild(el('span', 'tag you-bad', 'Knocked at your homes (' + x.yoursKnock + ')'));
+          else if (x.yoursPraise) tags.appendChild(el('span', 'tag you-ok', 'Your guests praise this too (' + x.yoursPraise + ')'));
+          else if (x.kind === 'Pattern') tags.appendChild(el('span', 'tag you-gap', 'Gap: not mentioned at your homes'));
+        } else {
+          if (x.yoursKnock) tags.appendChild(el('span', 'tag you-bad', 'Also knocked at yours: ' + x.yoursKnockHomes.join(', ')));
+          else if (x.kind === 'Pattern') tags.appendChild(el('span', 'tag you-ok', 'Not knocked at your homes'));
+        }
+        s.appendChild(tags); d.appendChild(s);
+        var more = el('div', 'more');
+        var hp = el('div'); hp.appendChild(el('b', null, 'Where: ')); hp.appendChild(document.createTextNode(x.homeList.slice(0, 8).map(function (h) { return h.name + (h.n > 1 ? ' (' + h.n + ')' : ''); }).join(', ') + (x.homeList.length > 8 ? ' and ' + (x.homeList.length - 8) + ' more' : '')));
+        more.appendChild(hp);
+        if (x.notes.length) {
+          more.appendChild(el('b', null, 'Recent guests said (summarized):'));
+          var ul = el('ul'); x.notes.forEach(function (n) { ul.appendChild(el('li', null, n.note + (n.stayed ? ' · ' + fmonth(n.stayed) : ''))); }); more.appendChild(ul);
+        }
+        d.appendChild(more); list.appendChild(d);
+      });
+
+      var t = $('yours'); t.textContent = '';
+      var hr = el('tr'); ['Home', 'Reviews read', 'Most praised', 'Most knocked'].forEach(function (h) { hr.appendChild(el('th', null, h)); }); t.appendChild(hr);
+      if (!R.yours.length) { var tr0 = el('tr'); var td0 = el('td', null, 'Your homes are read every Monday. Nothing tagged yet.'); td0.colSpan = 4; tr0.appendChild(td0); t.appendChild(tr0); }
+      R.yours.forEach(function (y) {
+        var tr = el('tr');
+        tr.appendChild(el('td', null, y.name || y.code));
+        tr.appendChild(el('td', null, String(y.reviews)));
+        tr.appendChild(el('td', null, y.praise.map(function (p) { return p.label + ' (' + p.n + ')'; }).join(', ') || '—'));
+        tr.appendChild(el('td', null, y.knock.map(function (p) { return p.label + ' (' + p.n + ')'; }).join(', ') || '—'));
+        t.appendChild(tr);
+      });
+    }
+
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        KIND = b.getAttribute('data-kind');
+        document.querySelectorAll('.seg button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        render();
+      });
+    });
+    $('group').addEventListener('change', render);
+    $('oneoffs').addEventListener('change', render);
+
+    MTAuth.api('insights')
+      .then(function (data) {
+        if (!data.ok) {
+          $('status').textContent = data.error === 'deepdive_not_allowed' ? 'Review insights are only available to the homes’ owners.' : 'Couldn’t load review insights. Try again in a minute.';
+          return;
+        }
+        DATA = data;
+        var counts = {};
+        (data.reviews || []).forEach(function (r) { if (!r.owner) r.groups.forEach(function (g) { counts[g] = (counts[g] || 0) + 1; }); });
+        Object.keys(MTInsights.GROUPS).forEach(function (g) {
+          var o = el('option', null, MTInsights.GROUPS[g] + (counts[g] ? ' (' + counts[g] + ')' : ''));
+          o.value = g; if (!counts[g]) o.disabled = true; $('group').appendChild(o);
+        });
+        $('status').classList.add('hidden'); $('page').classList.remove('hidden');
+        render();
+      })
+      .catch(function (e) {
+        if (e && /signed_out|not_authorized|view_as_ended/.test(e.message)) return;
+        $('status').textContent = 'Couldn’t load review insights. Check your connection and try again.';
+      });
+  })();
+  </script>
+</body>
+</html>

@@ -199,6 +199,13 @@
     }
     function renderScout(d, updated) {
       var box = $('scout');
+      if (d.link) {
+        box.appendChild(el('h2', null, d.title || 'Review insights'));
+        var p = el('p', 'meta', (d.summary || '') + ' ');
+        var a = el('a', null, 'Open review insights →'); a.href = '/insights.html'; a.style.fontWeight = '700'; a.style.color = 'var(--sea)';
+        p.appendChild(a); box.appendChild(p);
+        return;
+      }
       box.appendChild(el('h2', null, d.title || 'Review scout'));
       box.appendChild(el('p', 'meta', (d.summary || '') + (updated ? ' Last read ' + fdate(updated) + '.' : '')));
       var grid = el('div', 'points');
