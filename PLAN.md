@@ -197,3 +197,45 @@ to this repo, which is public.** The page (`deepdive.html`) holds no data and fe
 - Sheet tabs: ScoutHomes, ScoutReviews, ScoutThemes. Reviewer first names live only inside review_key and never leave the Sheet.
 - Apps Script action `insights` (same access as the deep dive) returns tagged reviews; owner-home reviews only for that user's homes.
 - `site/js/insights-score.js` holds the weighting formula (guests not words, spread across homes, recency, home similarity; Pattern / Watch / One home / One-off / Rising; group lift). `site/insights.html` shows it.
+
+## Upgrade advisor (Review insights, Dec 2026)
+- `insights.html` → "What to add or fix next": praise themes from `MTInsights.score` (same group filter as the page)
+  that an owner can act on, where the owner's homes are a **Gap** (`yoursPraise == 0`) or **weak** (`yoursKnock > 0`).
+  One-offs and themes seen at only one home are left out. Ranked by weight; top 8 shown, "Show all" for the rest.
+- Each item says why in plain words (guests at N nearby homes reward it, how it stands at the owner's homes, which
+  guest groups care most, whether it's rising) and shows a **rough cost hint**.
+- Cost hints live in `site/js/upgrade-costs.js` (`MTUpgradeCosts`): a hand-written lookup by ScoutThemes id, ballpark
+  ranges for a large OBX home, labeled "not quotes" on the page. `SKIP` lists themes an owner can't buy
+  (location, views, beach_walk, twiddy_service, value, coming_back, clean, repairs). Edit the file to change ranges.
+- "Print this list" prints the header, coverage and the advisor only (controls and the full theme list are hidden).
+- No new data: it runs on the reviews the `insights` action already returns. No Apps Script change.
+
+## House-health report (deep dive, Dec 2026)
+- New DeepDive section kind **`health`** (one row in the DeepDive tab, `section = health`, `json` as below).
+  Same access rule as every deep dive row. `Code.gs` already passes any section kind through, so no redeploy is needed.
+- `deepdive.html` renders it after the review scout. With no `health` row it shows: "Your house-health report starts
+  once repair history is connected."
+- Filled by hand/Claude from work orders (Twiddy owner portal or field-tech records). Real numbers only in the Sheet.
+
+`health` JSON shape (all money in dollars, hours as numbers; any field may be missing and shows "—"):
+```json
+{
+  "title": "House health",
+  "period": "Jan–Nov 2026",
+  "source": "Twiddy owner portal work orders",
+  "note": "optional callout text",
+  "totals": { "homes": 2, "repairs": 84, "cost": 36700, "avgResponseHours": 30, "medianResponseHours": 20,
+              "topCategory": "Pool and hot tub", "topCategoryCost": 14800 },
+  "homes": [{
+    "name": "Home name", "code": "B107", "period": "Jan–Nov 2026",
+    "repairs": 42, "cost": 18350, "avgResponseHours": 30, "medianResponseHours": 20,
+    "categories": [ { "category": "Plumbing", "count": 9, "cost": 3900, "avgResponseHours": 14 } ],
+    "recurring":  [ { "issue": "Hot tub heater trips", "count": 5, "where": "Hot tub", "cost": 2600,
+                      "lastSeen": "2026-09", "suggest": "optional fix idea" } ],
+    "months":     [ { "month": "2026-01", "count": 4, "cost": 1200 } ]
+  }]
+}
+```
+- Per home: KPIs (repairs, spend and cost per repair, typical response = median if given else average, costliest area),
+  a "What broke" table sorted by cost with share of spend, "Keeps coming back" list, and a repairs-by-month bar chart.
+- Test fixture lives outside the repo (`/home/claude/tests/health_sample.json`, made-up numbers).

@@ -77,6 +77,18 @@
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       tr, .kpi, .point, li { break-inside: avoid; }
     }
+    /* House health */
+    .hh-bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin: 8px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
+    .hh-bars .b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+    .hh-bars .b i { display: block; width: 100%; max-width: 26px; background: var(--sea); border-radius: 3px 3px 0 0; min-height: 2px; }
+    .hh-bars .b span { font-size: 10px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .hh-axis { display: flex; gap: 3px; font-size: 10px; color: var(--ink-3); }
+    .hh-axis span { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; white-space: nowrap; }
+    .hh-share { display: inline-block; height: 8px; background: #d9e7ee; border-radius: 999px; vertical-align: middle; margin-left: 6px; }
+    .hh-share i { display: block; height: 100%; background: var(--sea); border-radius: 999px; }
+    .hh-sharecell { white-space: nowrap; }
+    .hh-empty { background: #f4f8fb; border-radius: 10px; padding: 14px 16px; color: var(--ink-2); }
+    .health-home { break-inside: avoid-page; }
     .printfoot { margin-top: 18px; padding-top: 10px; border-top: 1px solid #e7e0d2; font-size: 11.5px; color: #4b5862; text-align: center; }
   </style>
   <link rel="stylesheet" href="/css/app.css">
@@ -102,6 +114,7 @@
     <div id="summary"></div>
     <div id="actions"></div>
     <div id="scout"></div>
+    <div id="health"></div>
     <div class="jump" id="jump"></div>
     <div id="houses"></div>
 
@@ -229,6 +242,113 @@
       if (d.watching) box.appendChild(el('p', 'meta', 'Watching: ' + d.watching));
     }
 
+    // House health: repair history from work orders (section kind "health"; shape documented in PLAN.md).
+    function hours(h) {
+      if (h == null || isNaN(h)) return '—';
+      h = Number(h);
+      return h < 48 ? Math.round(h) + ' hr' : (h / 24).toFixed(h < 240 ? 1 : 0) + ' days';
+    }
+    function fmonthShort(ym) {
+      var m = /^(\d{4})-(\d{2})/.exec(ym || ''); if (!m) return String(ym || '');
+      return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+    }
+    function fmonthLong(ym) {
+      var m = /^(\d{4})-(\d{2})/.exec(ym || ''); if (!m) return String(ym || '');
+      return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    }
+    function monthBars(months) {
+      var wrap = el('div');
+      var max = months.reduce(function (m, x) { return Math.max(m, Number(x.count) || 0); }, 0) || 1;
+      var bars = el('div', 'hh-bars'); bars.setAttribute('role', 'img');
+      bars.setAttribute('aria-label', 'Repairs per month: ' + months.map(function (x) { return fmonthLong(x.month) + ' ' + (x.count || 0); }).join(', '));
+      var axis = el('div', 'hh-axis'); axis.setAttribute('aria-hidden', 'true');
+      months.forEach(function (x) {
+        var b = el('div', 'b'); b.title = fmonthLong(x.month) + ': ' + (x.count || 0) + ' repairs' + (x.cost != null ? ', ' + money(x.cost) : '');
+        b.appendChild(el('span', null, String(x.count || 0)));
+        var i = el('i'); i.style.height = Math.round((Number(x.count) || 0) / max * 78) + '%'; b.appendChild(i);
+        bars.appendChild(b);
+        axis.appendChild(el('span', null, fmonthShort(x.month)));
+      });
+      wrap.appendChild(bars); wrap.appendChild(axis);
+      return wrap;
+    }
+    function healthHome(h) {
+      var box = el('div', 'health-home');
+      box.appendChild(el('h3', null, h.name + (h.code ? ' · ' + h.code : '')));
+      var k = el('div', 'kpis');
+      k.appendChild(kpi('Repairs', String(h.repairs == null ? '—' : h.repairs), h.period || ''));
+      k.appendChild(kpi('Repair spend', money(h.cost), h.repairs ? money(h.cost / h.repairs) + ' per repair' : ''));
+      k.appendChild(kpi('Typical response', hours(h.medianResponseHours != null ? h.medianResponseHours : h.avgResponseHours), 'Reported to fixed'));
+      var topCat = (h.categories || []).slice().sort(function (a, b) { return (b.cost || 0) - (a.cost || 0); })[0];
+      k.appendChild(kpi('Costliest area', topCat ? topCat.category : '—', topCat ? money(topCat.cost) + ' · ' + topCat.count + ' repairs' : ''));
+      box.appendChild(k);
+
+      if ((h.categories || []).length) {
+        var cats = h.categories.slice().sort(function (a, b) { return (b.cost || 0) - (a.cost || 0) || (b.count || 0) - (a.count || 0); });
+        var total = cats.reduce(function (n, c) { return n + (Number(c.cost) || 0); }, 0) || 1;
+        var t = el('table'); var hr = el('tr');
+        [['What broke', ''], ['Repairs', 'n'], ['Cost', 'n'], ['Share of spend', ''], ['Typical response', 'n']].forEach(function (c) { hr.appendChild(el('th', c[1] || null, c[0])); });
+        t.appendChild(hr);
+        cats.forEach(function (c) {
+          var tr = el('tr');
+          cell(tr, c.category); cell(tr, c.count, 'n'); cell(tr, money(c.cost), 'n');
+          var sh = el('span', 'hh-sharecell'); var share = (Number(c.cost) || 0) / total;
+          sh.appendChild(document.createTextNode(pct(share)));
+          var bar = el('span', 'hh-share'); bar.style.width = Math.max(4, Math.round(share * 80)) + 'px'; bar.appendChild(el('i')); bar.firstChild.style.width = '100%';
+          sh.appendChild(bar); cell(tr, sh);
+          cell(tr, hours(c.avgResponseHours), 'n');
+          t.appendChild(tr);
+        });
+        var w = el('div', 'table-wrap'); w.appendChild(t); box.appendChild(w);
+      }
+      if ((h.recurring || []).length) {
+        box.appendChild(el('h3', null, 'Keeps coming back'));
+        var ol = el('ol', 'actions');
+        h.recurring.forEach(function (r) {
+          var li = el('li');
+          li.appendChild(el('div', 'what', r.issue + ' · ' + r.count + ' time' + (r.count === 1 ? '' : 's')));
+          var bits = [];
+          if (r.where) bits.push(r.where);
+          if (r.cost != null) bits.push(money(r.cost) + ' so far');
+          if (r.lastSeen) bits.push('last ' + fmonthLong(r.lastSeen));
+          if (bits.length) li.appendChild(el('div', 'tags', bits.join(' · ')));
+          if (r.suggest) li.appendChild(el('div', null, r.suggest));
+          ol.appendChild(li);
+        });
+        box.appendChild(ol);
+      }
+      if ((h.months || []).length) {
+        box.appendChild(el('h3', null, 'Repairs by month'));
+        box.appendChild(monthBars(h.months));
+      }
+      return box;
+    }
+    function renderHealth(list) {
+      var box = $('health');
+      if (!list.length) {
+        box.appendChild(el('h2', null, 'House health'));
+        box.appendChild(el('div', 'hh-empty', 'Your house-health report starts once repair history is connected. It will show what breaks, where, how often, how fast it gets fixed and what it costs.'));
+        return;
+      }
+      list.forEach(function (s) {
+        var d = s.data || {};
+        box.appendChild(el('h2', null, d.title || 'House health'));
+        var meta = [];
+        if (d.period) meta.push(d.period);
+        if (d.source) meta.push('Source: ' + d.source);
+        if (meta.length) box.appendChild(el('p', 'meta', meta.join(' · ')));
+        var t = d.totals || {};
+        var k = el('div', 'kpis');
+        k.appendChild(kpi('Repairs, all homes', String(t.repairs == null ? '—' : t.repairs), t.homes ? t.homes + ' homes' : ''));
+        k.appendChild(kpi('Repair spend', money(t.cost), t.repairs ? money(t.cost / t.repairs) + ' per repair' : ''));
+        k.appendChild(kpi('Typical response', hours(t.medianResponseHours != null ? t.medianResponseHours : t.avgResponseHours), 'Reported to fixed'));
+        k.appendChild(kpi('Biggest cost', t.topCategory || '—', t.topCategoryCost != null ? money(t.topCategoryCost) : ''));
+        box.appendChild(k);
+        if (d.note) box.appendChild(el('div', 'note', d.note));
+        (d.homes || []).forEach(function (h) { box.appendChild(healthHome(h)); });
+      });
+    }
+
     function renderHouse(h, anchor) {
       var box = el('section', 'house');
       box.id = anchor;
@@ -327,6 +447,7 @@
       secs.filter(function (s) { return s.section === 'summary'; }).forEach(function (s) { renderSummary(s.data); });
       secs.filter(function (s) { return s.section === 'actions'; }).forEach(function (s) { renderActions(s.data); });
       secs.filter(function (s) { return s.section === 'scout'; }).forEach(function (s) { renderScout(s.data, s.updated); });
+      renderHealth(secs.filter(function (s) { return s.section === 'health'; }));
       var houses = secs.filter(function (s) { return s.section === 'house'; })
         .sort(function (a, b) { return String(a.data.name).localeCompare(String(b.data.name)); });
       houses.forEach(function (s, i) {

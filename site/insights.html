@@ -63,12 +63,40 @@
     .status { max-width: 1040px; margin: 40px auto; padding: 0 24px; color: var(--ink-2); }
     .hidden { display: none !important; }
     h2 { font: 600 18px/1.3 Poppins, system-ui, sans-serif; margin: 22px 0 10px; color: var(--navy); }
+    /* Upgrade advisor */
+    .adv-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+    .adv-head h2 { margin: 0; }
+    .adv-head button { font: 600 13px system-ui, sans-serif; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; cursor: pointer; min-height: 36px; color: var(--navy); }
+    .adv-sub { font-size: 13px; color: var(--ink-2); margin: 6px 0 12px; max-width: 75ch; }
+    ol.adv { list-style: none; margin: 0; padding: 0; counter-reset: adv; display: grid; gap: 10px; }
+    ol.adv > li { counter-increment: adv; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+    ol.adv > li:first-child { border-top: 0; padding-top: 2px; }
+    ol.adv > li::before { content: counter(adv); grid-row: 1 / span 3; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+    .adv .top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+    .adv .name { font-weight: 650; font-size: 15px; }
+    .adv .why { font-size: 13.5px; color: var(--ink-2); }
+    .adv .cost { font-size: 12.5px; color: var(--ink); background: #f4f1ea; border-radius: 8px; padding: 3px 9px; justify-self: start; overflow-wrap: anywhere; }
+    .adv .cost b { font-weight: 600; color: var(--ink-3); }
+    .adv-note { font-size: 11.5px; color: var(--ink-3); margin: 12px 0 0; }
+    .adv-more { margin-top: 10px; font: 600 13px system-ui, sans-serif; background: none; border: 0; color: var(--teal-ink); cursor: pointer; padding: 6px 0; }
+    .printonly { display: none; }
+    @media print {
+      @page { size: letter; margin: .5in; }
+      body { background: #fff; font-size: 12px; }
+      main { padding: 0; max-width: none; }
+      .noprint, .status, .controls, #list, details.how, .adv-head button, .adv-more { display: none !important; }
+      .printonly { display: block; }
+      .card { border: 0; padding: 0; break-inside: auto; }
+      ol.adv > li { break-inside: avoid; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
   <div class="status" id="status">Loading review insights…</div>
   <main id="page" class="hidden">
     <h1>Review insights <span class="private">Private</span></h1>
+    <p class="printonly meta" id="print-date"></p>
     <p class="lede">What guests at big Duck and Corolla homes keep rewarding and knocking in their Twiddy reviews, weighted so repeated patterns rise to the top and one-off comments stay out of the headline.</p>
 
     <section class="card">
@@ -87,6 +115,17 @@
       </details>
     </section>
 
+    <section class="card" id="advisor" aria-labelledby="adv-title">
+      <div class="adv-head">
+        <h2 id="adv-title">What to add or fix next</h2>
+        <button type="button" id="adv-print">Print this list</button>
+      </div>
+      <p class="adv-sub" id="adv-sub"></p>
+      <ol class="adv" id="adv-list"></ol>
+      <button type="button" class="adv-more hidden" id="adv-more"></button>
+      <p class="adv-note">Cost hints are rough ranges for a large Outer Banks home, not quotes. Get local quotes before deciding. Themes an owner can’t buy (location, views, Twiddy’s service, cleaning and repairs) are left out.</p>
+    </section>
+
     <div class="controls">
       <div class="seg" role="group" aria-label="Praise or knocks">
         <button data-kind="praise" aria-pressed="true">What guests reward</button>
@@ -97,14 +136,15 @@
     </div>
     <div id="list"></div>
 
-    <h2>Your homes vs the market</h2>
-    <div class="card tw"><table id="yours"></table></div>
+    <h2 class="noprint">Your homes vs the market</h2>
+    <div class="card tw noprint"><table id="yours"></table></div>
   </main>
 
   <script src="/js/config.js"></script>
   <script src="/js/auth.js"></script>
   <script src="/js/shell.js"></script>
   <script src="/js/insights-score.js"></script>
+  <script src="/js/upgrade-costs.js"></script>
   <script>
   (function () {
     if (!MTAuth.requireSignIn()) return;
@@ -121,8 +161,52 @@
       return new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     }
 
+    var ADV_ALL = false;
+    // Upgrade advisor: praise themes that are a gap or weak at the owner's homes, ranked by weight.
+    function renderAdvisor(R) {
+      var g = $('group').value;
+      var ownerReviews = R.yours.reduce(function (n, y) { return n + y.reviews; }, 0);
+      var items = R.praise.filter(function (x) {
+        return MTUpgradeCosts.canBuy(x.id) && x.kind !== 'One-off' && x.homeCount >= 2 && (x.yoursPraise === 0 || x.yoursKnock > 0);
+      });
+      $('adv-sub').textContent = 'Things guests at comparable homes keep rewarding' + (g ? ' (' + MTInsights.GROUPS[g].toLowerCase() + ')' : '') +
+        ' that your homes’ reviews don’t mention, or knock. Ranked by weight, the same score used across this page.' +
+        (ownerReviews ? '' : ' Your homes’ reviews haven’t been read yet, so every theme shows as a gap for now.');
+      var list = $('adv-list'); list.textContent = '';
+      if (!items.length) {
+        list.appendChild(el('li', 'empty', R.coverage.reviews ? 'Nothing stands out: your homes already get credit for what nearby guests reward.' : 'This fills in once the scout has read nearby homes’ reviews.'));
+      }
+      var shown = ADV_ALL ? items : items.slice(0, 8);
+      shown.forEach(function (x) {
+        var li = el('li');
+        var top = el('div', 'top'); top.appendChild(el('span', 'name', x.label));
+        top.appendChild(el('span', 'tag ' + (x.yoursKnock ? 'you-bad' : 'you-gap'), x.yoursKnock ? 'Weak at your homes' : 'Gap'));
+        if (x.kind === 'Pattern') top.appendChild(el('span', 'tag pattern', 'Pattern'));
+        if (x.rising) top.appendChild(el('span', 'tag rising', 'Rising'));
+        top.appendChild(el('span', 'tag', 'Weight ' + x.score));
+        li.appendChild(top);
+        var why = 'Guests at ' + x.homeCount + ' nearby home' + (x.homeCount === 1 ? '' : 's') + ' reward it (' + x.n + ' guest' + (x.n === 1 ? '' : 's') + '). ';
+        why += x.yoursKnock ? 'Knocked ' + x.yoursKnock + ' time' + (x.yoursKnock === 1 ? '' : 's') + ' in reviews of ' + x.yoursKnockHomes.map(homeName).join(', ') + '.'
+                            : 'Not mentioned in your homes’ reviews yet.';
+        if (x.groups.length) why += ' Matters most to ' + x.groups.slice(0, 2).map(function (q) { return q.label.toLowerCase(); }).join(' and ') + '.';
+        if (x.rising) why += ' Mentioned more in the last 12 months.';
+        li.appendChild(el('div', 'why', why));
+        var c = el('div', 'cost'); c.appendChild(el('b', null, 'Rough cost: ')); c.appendChild(document.createTextNode(MTUpgradeCosts.hint(x.id)));
+        li.appendChild(c);
+        list.appendChild(li);
+      });
+      var more = $('adv-more');
+      if (items.length > 8) { more.classList.remove('hidden'); more.textContent = ADV_ALL ? 'Show top 8' : 'Show all ' + items.length; }
+      else more.classList.add('hidden');
+    }
+    function homeName(code) {
+      var h = (DATA.homes || []).filter(function (x) { return x.code === code; })[0];
+      return h ? h.name : code;
+    }
+
     function render() {
       var R = MTInsights.score(DATA, { group: $('group').value });
+      renderAdvisor(R);
       var c = R.coverage;
       var cov = $('cov'); cov.textContent = '';
       [['Comparable homes read', c.done + ' of ' + c.comps], ['Coverage', c.pct + '%'], ['Guest reviews tagged', String(c.reviews)], ['Last checked', fdate(c.lastChecked)]]
@@ -185,6 +269,9 @@
       });
     });
     $('group').addEventListener('change', render);
+    $('adv-more').addEventListener('click', function () { ADV_ALL = !ADV_ALL; render(); });
+    $('adv-print').addEventListener('click', function () { window.print(); });
+    $('print-date').textContent = 'Printed ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     $('oneoffs').addEventListener('change', render);
 
     MTAuth.api('insights')
