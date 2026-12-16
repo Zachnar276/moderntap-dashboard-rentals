@@ -191,3 +191,9 @@ Each step gets tested before the next one starts.
 its `property_ids`, and only if they are an owner of those houses or an admin listed in `DEEPDIVE_ADMINS` in Code.gs.
 Twiddy and manager logins never get deep dive rows. **Real owner numbers live only in the Sheet: never commit them
 to this repo, which is public.** The page (`deepdive.html`) holds no data and fetches it after sign-in.
+
+## Review insights (private, Dec 2026)
+- Daily scheduled scout (runs on Zach's computer) reads Twiddy reviews: Ted and Eileen's homes every Monday, 25 new comparable homes a day (Duck + Corolla, 7+ bedrooms with a pool) until covered, then a weekly re-check. It only tags reviews with fixed theme ids (ScoutThemes tab) and guest group; it never scores.
+- Sheet tabs: ScoutHomes, ScoutReviews, ScoutThemes. Reviewer first names live only inside review_key and never leave the Sheet.
+- Apps Script action `insights` (same access as the deep dive) returns tagged reviews; owner-home reviews only for that user's homes.
+- `site/js/insights-score.js` holds the weighting formula (guests not words, spread across homes, recency, home similarity; Pattern / Watch / One home / One-off / Rising; group lift). `site/insights.html` shows it.
