@@ -28,7 +28,6 @@ window.MT_PORTFOLIOS = {
       { id: 'rbh-001', code: 'BFS67', name: 'Royal Bahamian',                 area: 'Duck',    spot: 'Oceanfront', beds: 8,  sleeps: 26, url: '/outer-banks/duck/four-seasons/rentals/royal-bahamian/' },
       { id: 'ssc-001', code: 'B174',  name: 'The Salt & Sound Club of Duck',  area: 'Duck',    spot: 'Soundfront', beds: 7,  sleeps: 20, url: '/outer-banks/duck/osprey-ridge/rentals/the-salt-sound-club-of-duck/',   reward: { percent: '[X%]', code: '[CODE]' } },
       // Just bought; not listed on Twiddy yet. Fill in id, area, beds, sleeps and url once it is.
-      { id: '', code: 'YA200', name: 'Of Sound Mind', area: '', spot: '', beds: null, sleeps: null, url: '', comingSoon: true, reward: { percent: '[X%]', code: '[CODE]' } },
     ],
   },
 };
